@@ -62,8 +62,8 @@ struct Has {
     lr2: bool,
 }
 
-/// Lua を動かさずに、選曲かリザルトの画面があるかを調べる
-/// shortcut: 「type = 5」のような書き方だけを見る。変数で組み立てるスキンが見つかったら、入口のファイルがあれば出すようにする
+/// Lua を動かさずに、選曲かリザルトの画面があるかを調べる。「type = 5」のような書き方か、入口のファイルの名前で見分ける
+/// (ModernChic のリザルトは type を変数で渡す)
 fn look(dir: &Path, depth: usize, has: &mut Has) {
     for path in children(dir).filter(|_| depth < DEEP) {
         if path.is_dir() {
@@ -75,6 +75,9 @@ fn look(dir: &Path, depth: usize, has: &mut Has) {
             7 => has.result = true,
             _ => {}
         };
+        if extension(&path) == "luaskin" {
+            name_kind(&path.file_stem().unwrap_or_default().to_string_lossy().to_lowercase()).into_iter().for_each(&mut found);
+        }
         match extension(&path).as_str() {
             "json" => found(json_kind(&path).unwrap_or(-1)),
             "lua" | "luaskin" => fs::read(&path).map(|text| lua_kinds(&text).into_iter().for_each(&mut found)).unwrap_or(()),
@@ -92,6 +95,16 @@ fn children(dir: &Path) -> impl Iterator<Item = PathBuf> {
 
 fn extension(path: &Path) -> String {
     path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
+}
+
+/// 入口のファイルの名前から分かる画面。skinselect はスキンを選ぶ画面、courseresult は段位のリザルト
+fn name_kind(name: &str) -> Option<i64> {
+    match name {
+        n if n.contains("skin") || n.contains("course") => None,
+        n if n.contains("select") => Some(5),
+        n if n.contains("result") => Some(7),
+        _ => None,
+    }
 }
 
 fn lua_kinds(text: &[u8]) -> Vec<i64> {
@@ -200,7 +213,12 @@ fn json_value(rest: &mut &str, depth: usize) -> Option<Value> {
         }
         _ => {
             let end = rest.find(|c: char| !c.is_ascii_alphanumeric() && !"+-.".contains(c)).unwrap_or(rest.len());
-            let out = serde_json::from_str(&rest[..end]).ok()?;
+            // FZ-Skin のリザルトに "y":00 がある。BMZ は読めないが、0 と読めば使える
+            let mut word = &rest[..end];
+            while word.starts_with('0') && word[1..].starts_with(|c: char| c.is_ascii_digit()) {
+                word = &word[1..];
+            }
+            let out = serde_json::from_str(word).ok()?;
             *rest = &rest[end..];
             Some(out)
         }
@@ -276,12 +294,30 @@ fn lua(value: &Value, out: &mut String) {
 
 /// 「おまかせ」の場所。画面を見て、空いている所を選んである
 fn spots(name: &str) -> &'static str {
-    match name {
-        "Luxez-Flat" => "{radar = {x = 634, y = 100, size = 0.62}, next = {x = 836, y = 102}, result = {x = 940, y = 160}}",
-        "default" => "{radar = {x = 465, y = 240}, next = {x = 470, y = 910}, result = {x = 1350, y = 150, size = 0.9}}",
-        _ => "{}",
-    }
+    let name = name.to_lowercase();
+    // フォルダの名前は、入れた人が少し変えていることがある (my_beatoraja_skin-master など) ので、一部が合えばよい
+    [
+        ("luxez-flat", "{radar = {x = 634, y = 100, size = 0.62}, next = {x = 836, y = 102}, result = {x = 940, y = 160}}"),
+        ("default", "{radar = {x = 465, y = 240}, next = {x = 470, y = 910}, result = {x = 1350, y = 150, size = 0.9}}"),
+        ("modernchic", "{radar = {x = 90, y = 635, size = 0.95}, next = {x = 460, y = 690}}"),
+        ("ecfn", "{radar = {x = 690, y = 790}, next = {x = 40, y = 678}}"),
+        ("shoko", "{radar = {x = 800, y = 562, size = 0.96}, next = {x = 230, y = 605}, result = {x = 1345, y = 60, size = 0.7}}"),
+        ("brook", "{radar = {x = 1580, y = 665}, next = {x = 1590, y = 230}, result = {x = 1640, y = 326, size = 0.62}}"),
+        ("flatz", "{next = {x = 1550, y = 20}}"),
+        ("fezike", "{radar = {x = 740, y = 305}, next = {x = 30, y = 360}}"),
+        ("hij_simple", "{radar = {x = 600, y = 792, size = 0.83}, next = {x = 60, y = 820}, result = {x = 1640, y = 70, size = 0.6}}"),
+        ("social", SOCIAL),
+        ("my_beatoraja_skin", SOCIAL),
+        ("dozer", "{result = {x = 1480, y = 150}}"),
+        ("milliondollar", "{result = {x = 1450, y = 625, size = 0.72}}"),
+        ("wmii", "{result = {x = 990, y = 190}}"),
+    ]
+    .iter()
+    .find(|(key, _)| name.contains(key))
+    .map_or("{}", |(_, spots)| spots)
 }
+
+const SOCIAL: &str = "{radar = {x = 790, y = 150}, next = {x = 780, y = 420}, result = {x = 815, y = 250, size = 0.72}}";
 
 /// 元の入口の中身を包んで、部品を足す入口にする
 fn entry(path: &Path, root: &Path, name: &str) -> Result<Option<(String, String)>, String> {
@@ -429,11 +465,14 @@ mod tests {
         put(&skin, "main.lua", "return {type = 5}");
         put(&skin, "parts/deep/a.png", "絵");
         put(&skin, "result/result.json", "{ // 注釈\n\"type\": 7, \"text\": [{\"include\": \"t.json\"} {\"id\": \"b\\\"\"},], }");
-        put(&skin, "result/t.json", "[{\"if\": [920], \"value\": {\"id\": 1.5}},]");
+        put(&skin, "result/t.json", "[{\"if\": [920], \"value\": {\"id\": 1.5, \"y\": 00, \"x\": 007, \"w\": 0.5}},]");
         put(&skin, "result/font/f.ttf", "字");
         put(&skin, "play/play.json", "{\"type\": 0}");
         put(&data.join("skins"), "Only Play/play.luaskin", "return {type = 0, w = 57}");
         put(&data.join("skins"), "Old/select.lr2skin", "#INFORMATION,5,x,y");
+        put(&data.join("skins"), "Name/result.luaskin", "return header(kind)");
+        put(&data.join("skins"), "Name/skinselect.luaskin", "return header(kind)");
+        assert!(list(&data).iter().any(|s| s["name"] == "Name" && s["select"] == false && s["result"] == true));
         put(&data.join("skins"), "mz-select-jiriki/load.lua", "x");
         let before = all(&skin);
         let names = |l: Vec<Value>| l.iter().map(|s| format!("{}{}{}{}", s["name"], s["select"], s["lr2"], s["made"])).collect::<Vec<_>>();
@@ -449,7 +488,7 @@ mod tests {
             let select = fs::read_to_string(made.join("select.luaskin")).unwrap();
             assert!(select.contains("data/skins/My Skin & 日本/\", \"\") local function jiriki_original(...) return require(\"main\").load() -- 終わり\nend\nreturn jiriki.add("), "{select}");
             let result = fs::read_to_string(made.join("result/result.json.luaskin")).unwrap();
-            assert!(result.contains("日本/\", \"result/\")") && result.contains("[\"value\"]={[\"id\"]=1.5,}") && result.contains("[\"id\"]=\"b\\\"\""), "{result}");
+            assert!(result.contains("日本/\", \"result/\")") && result.contains("[\"value\"]={[\"id\"]=1.5,[\"y\"]=0,[\"x\"]=7,[\"w\"]=0.5,}") && result.contains("[\"id\"]=\"b\\\"\""), "{result}");
             assert!(!made.join("play/play.json").exists() && !made.join("result/result.json").exists());
             put(&made, "jiriki/data/next.txt", "値");
             assert_eq!(all(&skin), before, "{round}");

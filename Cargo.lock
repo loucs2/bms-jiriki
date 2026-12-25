@@ -231,7 +231,7 @@ dependencies = [
 
 [[package]]
 name = "bms-jiriki"
-version = "0.18.0"
+version = "0.19.0"
 dependencies = [
  "anthropic",
  "bmz-chart",
