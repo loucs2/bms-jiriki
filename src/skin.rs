@@ -11,10 +11,10 @@ const RADAR: [&str; 3] = ["customize", "advanced", "jiriki_radar"];
 /// スキンが足されたり、書けなかったりしたときに、見直すまでの間
 pub const AGAIN: Duration = Duration::from_secs(20);
 
-/// 部品 (part) が入っているスキンの、値を置くフォルダ
+/// 部品 (part) が入っているスキンの、値を置くフォルダ。m-select でないスキンでは、部品は全部 jiriki フォルダに入っている
 pub fn places(data_dir: &Path, part: &[&str]) -> Vec<PathBuf> {
     let Ok(skins) = std::fs::read_dir(data_dir.join("skins")) else { return Vec::new() };
-    let parts = skins.flatten().map(|s| part.iter().fold(s.path(), |p, name| p.join(name)));
+    let parts = skins.flatten().flat_map(|s| [part.iter().fold(s.path(), |p, name| p.join(name)), s.path().join(crate::anyskin::HOME)]);
     let mut out: Vec<PathBuf> = parts.filter(|p| p.join("parts.lua").is_file()).map(|p| p.join("data")).collect();
     out.sort();
     out

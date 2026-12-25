@@ -78,6 +78,54 @@ function M.kind(parts, font, x, middle, w, size, op, values, shown)
 	end
 end
 
+-- 6つの項目の名前と値。六角形の角の外側に置く。(cx, cy) は画面の左下から測った中心、r は字までの長さ
+function M.names(parts, font, cx, cy, r, size, values, shown)
+	local big = math.floor(size * 1.2 + 0.5)
+	for i, name in ipairs(NAMES) do
+		local id, c, turn = "jiriki_name" .. i, TINTS[i], (i - 1) * math.pi / 3
+		local align = (i == 1 or i == 4) and 1 or i < 4 and 0 or 2
+		table.insert(parts.text, {id = id, font = font, size = big, align = align, overflow = 1, outlineColor = "1C1E22EB", outlineWidth = 1.7, value = function()
+			local v = values()
+			return v and name .. " " .. v[i] or ""
+		end})
+		table.insert(parts.destination, {id = id, filter = 1, draw = shown, dst = {{x = cx + r * math.sin(turn), y = cy + r * math.cos(turn) - big / 2, w = 110, h = big, r = c[1], g = c[2], b = c[3]}}})
+	end
+end
+
+-- 選んでいる曲のレーダーの値。曲が替わったときだけファイルを読む。毎フレーム呼ぶ物と、値を返す物を返す
+function M.song(dir)
+	local six, seen = nil, nil
+	return function()
+		local sha = main_state.text(1031) or ""
+		if sha == seen then return end
+		seen, six = sha, nil
+		if #sha ~= 64 or string.find(sha, "[^0-9a-f]") then return end
+		local f = io.open(dir .. string.sub(sha, 1, 2) .. ".txt", "r")
+		if not f then return end
+		local all = f:read("*a") or ""
+		f:close()
+		local _, at = string.find(all, sha .. " ", 1, true)
+		if at then six = M.six(string.sub(all, at + 1, (string.find(all, "\n", at, true) or 0) - 1)) end
+	end, function() return six end
+end
+
+-- おすすめの3曲
+function M.next(parts, file, panel, left, top, font, timer)
+	table.insert(parts.source, {id = "jiriki_next_src", path = panel})
+	table.insert(parts.image, {id = "jiriki_next_panel", src = "jiriki_next_src", x = 0, y = 0, w = -1, h = -1})
+	local board = M.new(file, parts, left, top, font)
+	table.insert(parts.customTimers, {id = timer, timer = board.look})
+	board.place("jiriki_next_panel", 0, 0, 312, 141, board.shown)
+	board.text("head", 22, 13, 150, 13, "m")
+	board.text("left", 306, 13, 134, 13, "mg", 2)
+	for i = 1, 3 do
+		local y = 45 + (i - 1) * 35
+		board.text("song" .. i .. "_title", 22, y, 210, 18, "w")
+		board.text("song" .. i .. "_level", 306, y, 68, 18, "y", 2)
+	end
+	board.text("note", 22, 115, 284, 16, "g")
+end
+
 function M.new(file, parts, left, top, font)
 	local board = {lines = {}}
 	local raw, at = nil, nil

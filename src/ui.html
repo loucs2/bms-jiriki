@@ -150,6 +150,7 @@ label.check { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2p
 label.check input { grid-column: 2; grid-row: 1; appearance: none; width: 46px; height: 26px; border-radius: 13px; margin: 0; background: var(--muted); position: relative; cursor: pointer; }
 label.check input::after { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .12s; } label.check input:checked { background: var(--main); } label.check input:checked::after { transform: translateX(20px); }
 label.check > span { grid-column: 1; grid-row: 1; } label.check .muted { display: block; }
+.skinrow { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 8px 0; }
 .steps { margin: 0; padding-left: 1.4em; } code { overflow-wrap: anywhere; user-select: all; }
 .card { scroll-margin-top: 72px; }
 .qr { background: #fff; padding: 8px; width: 196px; border-radius: 8px; } .qr img { display: block; width: 180px; height: 180px; }
@@ -229,13 +230,15 @@ label.check > span { grid-column: 1; grid-row: 1; } label.check .muted { display
         <label class="f">おすすめに出さない、最近遊んだ曲の日数<input name="recommend_skip_days" type="number" min="0" max="30" required></label>
         <div class="muted">フォルダの設定を変えたあとは、BMZのおすすめフォルダでE4ボタンかF5キーを押すと反映されます（E4は、「曲」の画面にある方法で1回だけ割り当てが必要です）。</div>
       </div>
-      <div class="card"><h2>m-selectスキンに組み込む</h2>
-        <div class="muted">BMZに付いてくるm-selectスキンの複製を作り、選曲画面にレーダーとおすすめ3曲、リザルトに分析を出します。元のスキンは変えません。空き容量を約450MB使います。ほかのスキンを使う人は、「ゲーム画面に重ねる表示」を使ってください。</div>
-        <div class="btns"><button class="act" type="button" id="skinmake"></button><span id="skinnote" class="muted" role="status"></span></div>
+      <div class="card"><h2>スキンに組み込む</h2>
+        <div class="muted">使っているスキンを選ぶと、選曲画面にレーダーとおすすめ3曲、リザルトに分析が入った版を作ります。元のスキンは変えません。</div>
+        <div id="skins"></div>
+        <div id="skinnote" class="muted" role="status"></div>
         <ol class="steps" id="skinsteps" hidden>
           <li>BMZでF1キーを押し、「設定」→「スキン」→「スキン一覧を更新」を押す</li>
-          <li>「選曲」で「m-select + 地力ノート」、「リザルト」で「m-select-result + 地力ノート」を選ぶ</li>
+          <li>「選曲」と「リザルト」で、名前の後ろに「+ 地力ノート」が付いたスキンを選ぶ</li>
           <li>「ゲーム画面に重ねる表示」の3つを「出さない」にして保存する</li>
+          <li>ほかの表示と重なるときは、BMZのスキンの設定の「地力ノート: 〜」で、場所と大きさを変える</li>
         </ol>
       </div>
       <div class="card"><h2>ゲーム画面に重ねる表示</h2>
@@ -325,6 +328,7 @@ function go(name, keep) {
   for (const b of document.querySelectorAll("[data-go]")) b.dataset.go === name ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current");
   $("mini").hidden = name === "today";
   if (moved && !keep) scrollTo(0, 0);
+  if (name === "settings") drawSkins();
 }
 for (const b of document.querySelectorAll("[data-go]")) b.onclick = () => go(b.dataset.go);
 go(location.hash.slice(1) || store.get("tab") || "today", true);
@@ -987,8 +991,7 @@ function draw() {
       if (data.error && !r) { $("advanced").open = true; go("settings"); }
     }
     drawHelper();
-    $("skinmake").textContent = data.skin ? "部品を新しくする" : "スキンを作る";
-    $("skinsteps").hidden = !data.skin;
+
     $("followstop").hidden = !data.follow.blocked;
     $("keystate").textContent = { saved: "APIキーを保存済みです。", shared: "このPCにある、Anthropicのサインインか環境変数のキーを使います。" }[data.coach.access] || "APIキーはまだありません。";
     $("keyclear").hidden = data.coach.access !== "saved";
@@ -1020,12 +1023,30 @@ for (const b of document.querySelectorAll("[data-try]")) b.onclick = async () =>
   } catch (e) { $("trynote").textContent = e.message; }
   setTimeout(() => $("trynote").textContent = "", 8000);
 };
-$("skinmake").onclick = async () => {
-  $("skinmake").disabled = true; $("skinnote").textContent = "作っています…（1分ほどかかることがあります）";
-  try { await post("/api/skin"); await pull(); $("skinnote").textContent = "できました"; }
+async function drawSkins() {
+  const res = await fetch("/api/skins").catch(() => null);
+  if (!res || !res.ok) return;
+  const list = await res.json();
+  $("skinsteps").hidden = !list.some(s => s.made);
+  $("skins").replaceChildren(...list.map(s => {
+    const what = s.lr2 ? "LR2の形なので組み込めません。「ゲーム画面に重ねる表示」を使ってください" : [s.select && "選曲", s.result && "リザルト"].filter(Boolean).join("・") + (s.made ? "（作成済み）" : s.name === "mz-select" ? "（約450MB使います）" : "");
+    const row = el("div", { class: "skinrow" }, el("div", {}, el("strong", { text: s.name }), el("div", { class: "muted", text: what })));
+    if (!s.lr2) {
+      const b = el("button", { class: "act", type: "button", text: s.made ? "部品を新しくする" : "組み込む", "aria-label": s.name + (s.made ? "の部品を新しくする" : "に組み込む") });
+      b.onclick = () => makeSkin(s.name);
+      row.append(b);
+    }
+    return row;
+  }));
+  if (!list.length) $("skins").replaceChildren(el("div", { class: "muted", text: "スキンが見つかりません。このツールのexeを、bmz-player.exeと同じフォルダに置いてください。" }));
+}
+async function makeSkin(name) {
+  for (const b of $("skins").querySelectorAll("button")) b.disabled = true;
+  $("skinnote").textContent = "作っています…（1分ほどかかることがあります）";
+  try { await post("/api/skin", { name }); $("skinnote").textContent = name + "：できました"; }
   catch (e) { $("skinnote").textContent = e.message; }
-  $("skinmake").disabled = false;
-};
+  await drawSkins();
+}
 $("helloform").onsubmit = async ev => {
   ev.preventDefault();
   const goal = Number(ev.target.elements.goal.value);

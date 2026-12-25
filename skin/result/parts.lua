@@ -10,16 +10,20 @@ function M.property(op_off, op_on)
 end
 
 function M.add(skin)
-	local tool = dofile(ROOT .. "board.lua")
 	skin.customTimers = skin.customTimers or {}
 	local last = 19000
-	local function new_timer() last = last + 1 return last end
 	table.insert(skin.font, {id = "jiriki_font", path = HERE .. "font.ttf"})
+	M.build(skin, HERE, HERE .. "data/result.txt", LEFT, TOP, function() last = last + 1 return last end, ROOT)
+end
+
+-- m-select でないスキンからも使う
+function M.build(skin, here, file, left, top, new_timer, root)
+	local tool = dofile((root or here) .. "board.lua")
 	for _, name in ipairs({"panel", "gauge", "miss"}) do
-		table.insert(skin.source, {id = "jiriki_src_" .. name, path = HERE .. name .. ".png"})
+		table.insert(skin.source, {id = "jiriki_src_" .. name, path = here .. name .. ".png"})
 	end
 	table.insert(skin.image, {id = "jiriki_panel", src = "jiriki_src_panel", x = 0, y = 0, w = -1, h = -1})
-	local board = tool.new(HERE .. "data/result.txt", skin, LEFT, TOP, "jiriki_font")
+	local board = tool.new(file, skin, left, top, "jiriki_font")
 	table.insert(skin.customTimers, {id = new_timer(), timer = board.look})
 
 	-- 書いてあるのが、いま出ている結果のものかを確かめる。曲とスコアが同じなら出す
@@ -49,8 +53,8 @@ function M.add(skin)
 		if l ~= of then of, six = l, l and tool.six(l.text) end
 		return six
 	end
-	tool.radar(skin, new_timer, HERE, LEFT + 144, 1080 - TOP - 342, 72, {}, values, function() return board.shown() end)
-	tool.kind(skin, "jiriki_font", LEFT + 268, 1080 - TOP - 264, 138, 19, {}, values, function() return board.shown() end)
+	tool.radar(skin, new_timer, here, left + 144, 1080 - top - 342, 72, {}, values, function() return board.shown() end)
+	tool.kind(skin, "jiriki_font", left + 268, 1080 - top - 264, 138, 19, {}, values, function() return board.shown() end)
 	board.text("up_head", 268, 298, 138, 15, "m")
 	for i = 1, 3 do
 		board.text("up" .. i, 268, 298 + i * 27, 86, 16, "wm")

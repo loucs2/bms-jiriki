@@ -122,6 +122,9 @@ fn handle(app: &Arc<App>, mut request: Request, bound: SocketAddr, for_pc: bool)
             None => reply_json(request, 503, json!({ "error": "記録を読み込んでいます" })),
         },
         // Claude に送る文章。送る前に中身を確かめたり、自分で貼り付けたりするため
+        (Method::Get, "/api/skins") if local => {
+            reply_json(request, 200, json!(data_dir(app).map(|d| crate::anyskin::list(&d)).unwrap_or_default()))
+        }
         (Method::Get, "/api/brief") if local => {
             match query.strip_prefix("d=").and_then(|d| crate::coach::brief_for(app, d)) {
                 Some((_, text)) => reply_json(request, 200, json!({ "brief": text, "paste": crate::coach::to_paste(&text) })),
@@ -169,7 +172,8 @@ fn handle(app: &Arc<App>, mut request: Request, bound: SocketAddr, for_pc: bool)
             }
             if path == "/api/skin" {
                 let dir = data_dir(app).ok_or("BMZの記録を読み込んでから、もう一度押してください。".to_string());
-                return match dir.and_then(|d| crate::embed::install(&d)) {
+                let name = serde_json::from_str::<Value>(&body).ok().and_then(|b| b["name"].as_str().map(String::from)).unwrap_or_default();
+                return match dir.and_then(|d| crate::anyskin::install(&d, &name)) {
                     Ok(()) => reply_json(request, 200, json!({ "ok": true })),
                     Err(e) => reply_json(request, 400, json!({ "error": e })),
                 };
@@ -296,7 +300,7 @@ fn state(app: &App, local: bool) -> Value {
         body["coach"] = app.coach().view();
         body["follow"] = crate::follow::view();
         body["helper"] = app.helper().view();
-        body["skin"] = json!(data_dir(app).is_some_and(|d| crate::embed::installed(&d)));
+
         // 設定をまだ1度も保存していない
         body["fresh"] = json!(!app.settings_path.exists());
         body["lan"] = json!({ "url": lan.url, "qr": lan.qr, "error": lan.error });

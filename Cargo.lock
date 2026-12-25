@@ -231,12 +231,13 @@ dependencies = [
 
 [[package]]
 name = "bms-jiriki"
-version = "0.17.0"
+version = "0.18.0"
 dependencies = [
  "anthropic",
  "bmz-chart",
  "bmz-core",
  "bmz-judge",
+ "encoding_rs",
  "flate2",
  "qrcode",
  "rusqlite",

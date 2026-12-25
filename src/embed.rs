@@ -1,18 +1,21 @@
 //! BMZ に付いてくる m-select スキンを複製し、選曲画面とリザルトに、このツールの部品を組み込む。
+//! ほかのスキンは anyskin.rs が受け持つ。
 //!
 //! 画面のボタンを押したときだけ動く。元のスキンは読むだけで、書くのは `skins/mz-select-jiriki` の中だけ。
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-const FROM: [&str; 3] = ["resources", "skins", "mz-select"];
-const NAME: &str = "mz-select-jiriki";
+pub const FROM: &str = "mz-select";
+pub const NAME: &str = "mz-select-jiriki";
+/// 日本語も入った、使うのが自由なフォント
+pub const FONT: &str = "customize/advanced/default_commonparts/font/mgenplus-1c-bold.ttf";
 const BOARD: &[u8] = include_bytes!("../skin/board.lua");
 const SONG: &[u8] = include_bytes!("../skin/jiriki_radar/song.png");
 const BACK: &[u8] = include_bytes!("../skin/jiriki_radar/back.png");
 const WEB: &[u8] = include_bytes!("../skin/jiriki_radar/web.png");
 /// 置く場所と中身
-const PARTS: [(&str, &[u8]); 17] = [
+pub const PARTS: [(&str, &[u8]); 17] = [
     ("customize/advanced/jiriki_radar/parts.lua", include_bytes!("../skin/jiriki_radar/parts.lua")),
     ("customize/advanced/jiriki_radar/panel.png", include_bytes!("../skin/jiriki_radar/panel.png")),
     ("customize/advanced/jiriki_radar/board.lua", BOARD),
@@ -37,7 +40,7 @@ const KEEP: [&str; 15] = [
     "result/customize", "result/font", "result/keys1p.png", "result/keys2p.png", "result/pop1p.png", "result/scroll.png", "result/shutter.png", "result/system.png", "result/result.luaskin",
 ];
 
-fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
+pub fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
     if !from.is_dir() {
         return fs::copy(from, to).map(|_| ());
     }
@@ -91,7 +94,7 @@ pub fn installed(data_dir: &Path) -> bool {
     data_dir.join("skins").join(NAME).join("load.lua").is_file()
 }
 
-fn build(from: &Path, to: &Path) -> Result<(), String> {
+pub fn build(from: &Path, to: &Path) -> Result<(), String> {
     let texts = changed(from)?;
     let write = || -> std::io::Result<()> {
         // もうあれば、使う人が足した絵を残すため、部品だけを新しくする
@@ -111,7 +114,7 @@ fn build(from: &Path, to: &Path) -> Result<(), String> {
         for (name, bytes) in PARTS {
             fs::write(work.join(name), bytes)?;
         }
-        fs::copy(from.join("customize/advanced/default_commonparts/font/mgenplus-1c-bold.ttf"), work.join("result/jiriki/font.ttf"))?;
+        fs::copy(from.join(FONT), work.join("result/jiriki/font.ttf"))?;
         for name in ["customize/advanced/jiriki_next/data/next.txt", "result/jiriki/data/result.txt"] {
             if !work.join(name).exists() {
                 fs::write(work.join(name), "\n")?;
@@ -129,18 +132,11 @@ fn build(from: &Path, to: &Path) -> Result<(), String> {
     write().map_err(|e| format!("スキンを作れませんでした: {e}"))
 }
 
-pub fn install(data_dir: &Path) -> Result<(), String> {
-    let mut roots: Vec<PathBuf> = data_dir.parent().map(PathBuf::from).into_iter().collect();
-    roots.extend(crate::bmz::program_dirs());
-    let from = roots.iter().map(|r| FROM.iter().fold(r.clone(), |p, name| p.join(name))).find(|p| p.join("load.lua").is_file()).ok_or(
-        "BMZ Playerに付いてくるm-selectスキンが見つかりません。このツールのexeを、bmz-player.exeと同じフォルダに置いて、もう一度押してください。",
-    )?;
-    build(&from, &data_dir.join("skins").join(NAME))
-}
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
 
     fn small_skin(root: &Path) -> PathBuf {
         let from = root.join("from");
@@ -188,24 +184,5 @@ mod tests {
         fs::write(from.join("load.lua"), "別の形").unwrap();
         assert!(build(&from, &root.join("skins/mz-select-jiriki")).is_err());
         assert!(!root.join("skins").exists());
-    }
-
-    /// 本物の m-select で、前に使っていた作り方と同じものになるか。JIRIKI_SKIN に元、JIRIKI_SKIN_OLD に前の作り方のもの
-    #[test]
-    #[ignore]
-    fn the_real_skin_matches_the_old_way() {
-        let Some((from, old)) = std::env::var_os("JIRIKI_SKIN").zip(std::env::var_os("JIRIKI_SKIN_OLD")) else { return };
-        let to = crate::bmz::tests::temp_dir("embed-real").join("out");
-        build(Path::new(&from), &to).unwrap();
-        fn list(dir: &Path, root: &Path, out: &mut std::collections::BTreeMap<PathBuf, Vec<u8>>) {
-            for e in fs::read_dir(dir).unwrap().flatten() {
-                if e.path().is_dir() { list(&e.path(), root, out) } else { out.insert(e.path().strip_prefix(root).unwrap().into(), fs::read(e.path()).unwrap()); }
-            }
-        }
-        let (mut a, mut b) = Default::default();
-        list(&to, &to, &mut a);
-        list(Path::new(&old), Path::new(&old), &mut b);
-        let bad: Vec<_> = a.keys().chain(b.keys()).filter(|k| a.get(*k) != b.get(*k)).collect();
-        assert!(bad.is_empty() && a.len() > 100, "{} {bad:?}", a.len());
     }
 }

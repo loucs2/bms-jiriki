@@ -8,6 +8,7 @@ mod coach;
 mod day;
 mod detail;
 mod embed;
+mod anyskin;
 mod follow;
 mod growth;
 mod helper;

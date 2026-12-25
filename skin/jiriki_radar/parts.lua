@@ -16,31 +16,7 @@ local DATA = "skin/m_select/" .. HERE .. "data/"
 local X, Y = 663, 241
 local tool = dofile("skin/m_select/" .. HERE .. "board.lua")
 
-local song = nil			-- 6項目の値。上から時計回り
-local seen = nil
-
-local function read(name)
-	local f = io.open(DATA .. name, "r")
-	if not f then return "" end
-	local all = f:read("*a")
-	f:close()
-	return all or ""
-end
-
--- 曲が替わったときだけファイルを読む
-local function look()
-	local sha = main_state.text(1031) or ""
-	if sha == seen then return end
-	seen = sha
-	song = nil
-	if #sha ~= 64 or string.find(sha, "[^0-9a-f]") then return end
-	local all = read(string.sub(sha, 1, 2) .. ".txt")
-	local _, at = string.find(all, sha .. " ", 1, true)
-	if at then
-		song = tool.six(string.sub(all, at + 1, (string.find(all, "\n", at, true) or 0) - 1))
-	end
-end
-
+local look, song = tool.song(DATA)	-- song() は6項目の値。上から時計回り
 local hide_chart
 
 local function load()
@@ -59,7 +35,7 @@ local function load()
 	parts.customTimers = {{id = TIMER, timer = look}}
 	parts.destination = {}
 
-	local function shown() return song ~= nil end
+	local function shown() return song() ~= nil end
 	local function put(id, x, y, w, h, draw, more)
 		local d = {id = id, op = {2}, draw = draw or shown, dst = {{x = X + x, y = Y + y, w = w, h = h}}}
 		for k, v in pairs(more or {}) do d.dst[1][k] = v end
@@ -71,18 +47,18 @@ local function load()
 	put("jiriki_counts", 0, 0, 417, 52)
 	put("jiriki_panel", 0, 52, 417, 172)
 
-	tool.radar(parts, get_customTimer_id, HERE, X + 138, Y + 136, 60, {2}, function() return song end, shown)
+	tool.radar(parts, get_customTimer_id, HERE, X + 138, Y + 136, 60, {2}, song, shown)
 
 	-- 項目の値: 位置は、左寄せ0・右寄せ2
 	parts.text = {}
 	local places = {{147, 202, 0}, {197, 149, 0}, {197, 91, 0}, {147, 55, 0}, {80, 91, 2}, {80, 149, 2}}
 	for i, p in ipairs(places) do
 		table.insert(parts.text, {id = "jiriki_value" .. i, font = "font-default-commonparts-m_select1", size = 16, align = p[3], value = function()
-			return song and tostring(song[i]) or ""
+			return song() and tostring(song()[i]) or ""
 		end})
 		put("jiriki_value" .. i, p[1], p[2], 60, 16)
 	end
-	tool.kind(parts, "font-default-commonparts-mgenplus-1c-bold", X + 276, Y + 202, 130, 15, {2}, function() return song end, shown)
+	tool.kind(parts, "font-default-commonparts-mgenplus-1c-bold", X + 276, Y + 202, 130, 15, {2}, song, shown)
 
 	local function small(ref)
 		return function() return tostring(math.max(main_state.number(ref), 0)) end
@@ -113,7 +89,7 @@ end
 hide_chart = function(skin)
 	for _, d in ipairs(skin.destination) do
 		if string.find(tostring(d.id), "^default_chart_") then
-			d.draw = function() return song == nil end
+			d.draw = function() return song() == nil end
 		end
 	end
 end

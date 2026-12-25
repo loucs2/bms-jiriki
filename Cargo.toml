@@ -1,6 +1,6 @@
 [package]
 name = "bms-jiriki"
-version = "0.17.0"
+version = "0.18.0"
 edition = "2021"
 license = "GPL-3.0-only"
 description = "BMZ Player のプレイ記録を読み取り専用で集計する、BMS地力上げツール"
@@ -16,6 +16,7 @@ qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 toml = "0.8"
 flate2 = "1"
 sha2 = "0.10"
+encoding_rs = "0.8"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 tao = { version = "0.38", default-features = false, features = ["rwh_06"] }
 wry = { version = "0.58", default-features = false }
