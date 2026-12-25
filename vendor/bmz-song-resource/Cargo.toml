@@ -1,0 +1,11 @@
+[package]
+name = "bmz-song-resource"
+edition = "2024"
+version = "0.5.6"
+license = "GPL-3.0-only"
+publish = false
+
+[lib]
+doctest = false
+
+[dependencies]

@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>BMS地力ノート</title>
+<style>
+:root { color-scheme: dark; --line: #34383d; --muted: #b4b8bf; --up: #5fe075; --bad: #ff9d9d; --blue: #4aa0ff; --off: #2b2f34; --zone: #ff5a78; --zone-off: #43282f; --orange: #ff9a4d; --text: #f4f5f7; --ring: #34383d; --ring-100: #6d737b; --fig: Bahnschrift, "Segoe UI", sans-serif; }
+.k-easy { --k: #52cf93; } .k-fit { --k: #6cb2ff; } .k-weak { --k: #bd9dff; } .k-hard { --k: #ffab57; } .k-rush { --k: #ff7d74; } .k-peak { --k: #ff7ab8; }
+.l-none { --l: #4a4f56; } .l-failed { --l: #a87a7a; } .l-assist { --l: #b184f2; } .l-easy { --l: #45c766; } .l-normal { --l: #4aa0ff; } .l-hard { --l: #ff6161; } .l-ex { --l: #f2c230; } .l-fc { --l: #35d3e6; }
+* { box-sizing: border-box; }
+html { background: #14161a; overflow: hidden; }
+body { margin: 0; color: #f4f5f7; font: 15px/1.45 "Yu Gothic UI", Meiryo, sans-serif; }
+#box { padding: 14px 16px; display: grid; gap: 10px; }
+.row { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.muted { color: var(--muted); font-size: 13px; }
+.cut { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.head { font-size: 23px; font-weight: 700; line-height: 1.3; display: flex; gap: 10px; align-items: center; } .head::before { content: ""; width: 12px; height: 24px; border-radius: 3px; background: var(--l); flex: none; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.stats b { font: 700 27px/1.15 var(--fig); font-variant-numeric: tabular-nums; } .stats .muted { font-size: 13px; }
+.up { color: var(--up); font-weight: 700; } .down { color: var(--bad); }
+section { border-top: 1px solid var(--line); padding-top: 9px; display: grid; gap: 4px; }
+h2 { font-size: 13px; margin: 0; color: var(--muted); font-weight: 600; }
+ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+li { display: grid; grid-template-columns: 104px 48px 1fr; gap: 8px; font-variant-numeric: tabular-nums; }
+li b { color: var(--bad); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; } .chips span { background: #262a2f; border-radius: 5px; padding: 1px 8px; font-size: 14px; }
+.song + .song { border-top: 1px solid var(--line); padding-top: 7px; margin-top: 3px; }
+.song strong { font-size: 17px; line-height: 1.3; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tag { color: var(--k); background: color-mix(in srgb, var(--k) 20%, transparent); border-radius: 4px; padding: 1px 7px; font-size: 13px; font-weight: 700; margin-right: 8px; }
+#box.small { padding: 7px 10px 6px; gap: 3px; }
+.small .top { font-size: 12px; line-height: 16px; } .small .top b { font-weight: 600; }
+.small .one strong, .small .one div { display: block; }
+.small .one strong { font-size: 14px; line-height: 18px; } .small .one div { font-size: 12px; line-height: 15px; color: var(--muted); }
+.small .note { font-size: 12px; line-height: 17px; }
+.small .one { border-left: 4px solid var(--k); border-radius: 2px; padding-left: 8px; }
+.small .one em { font-style: normal; font-weight: 700; color: var(--k); }
+/*RADAR-CSS*/
+.key { white-space: nowrap; font-size: 12px; color: var(--muted); } .key::before { content: ""; display: inline-block; width: 16px; height: 10px; margin-right: 5px; vertical-align: -1px; border: 2px solid var(--blue); background: color-mix(in srgb, var(--blue) 34%, transparent); }
+.key.you::before { height: 0; border: 0; border-top: 2px dashed var(--orange); background: none; vertical-align: 4px; }
+#box.radar-box { padding: 7px 10px 5px 12px; gap: 0; height: 224px; grid-template-rows: 20px minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
+.radar-box .top { line-height: 20px; } .radar-box .top b { font-size: 14px; } .radar-box .top span { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.radar-box .two { display: grid; grid-template-columns: 240px 1fr; gap: 8px; align-items: center; }
+.radar-box .side { display: grid; gap: 7px; } .side .keys { display: flex; gap: 2px 10px; flex-wrap: wrap; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 1px 8px; font-size: 13px; line-height: 19px; margin: 0; white-space: nowrap; } .facts dt { color: var(--muted); } .facts dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.played { display: grid; grid-template-columns: 196px 1fr; gap: 10px; align-items: center; } .played .side { display: grid; gap: 3px; font-size: 14px; } .played .up { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gauge { display: grid; grid-template-columns: repeat(50, 1fr); gap: 2px; height: 10px; } .gauge i { background: var(--off); border-radius: 1px; } .gauge i:nth-child(n+41) { background: var(--zone-off); }
+.gauge i.on { background: var(--blue); } .gauge i.on:nth-child(n+41) { background: var(--zone); }
+</style>
+</head>
+<body>
+<div id="box"></div>
+<script>
+"use strict";
+const box = document.getElementById("box");
+const num = n => Math.round(n).toLocaleString("ja-JP");
+const signed = n => n > 0 ? "+" + num(n) : n < 0 ? "−" + num(-n) : "±0";
+const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+// 曲名などは必ず文字として入れる (HTMLとして解釈させない)
+function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) k === "class" ? e.className = v : k === "text" ? e.textContent = v : e.setAttribute(k, v);
+  e.append(...kids.filter(k => k !== null && k !== undefined));
+  return e;
+}
+/*RADAR*/
+const CLASSES = { hard: "得意", rush: "特攻", peak: "特攻（上級）", weak: "苦手", fit: "適正", easy: "余裕" };
+// ランプの色。名前は必ず文字でも出す
+const lampClass = l => !l || l === "記録なし" ? "l-none" : l === "FAILED" ? "l-failed" : l.includes("ASSIST") ? "l-assist" : l.startsWith("EX") ? "l-ex" : l.startsWith("HARD") ? "l-hard" : l.startsWith("EASY") ? "l-easy" : l === "CLEAR" ? "l-normal" : "l-fc";
+// 狭い所に収めるため、形の名前の説明を省く
+const short = name => name.replace(/（.*）/, "");
+const goal = s => [s.goal_lamp, `BP ${num(s.goal_bp)}以下`, s.goal_ex ? `スコア ${num(s.goal_ex)}以上` : ""].filter(Boolean).join("・");
+const song = (s, tight) => el("div", { class: "song" },
+  el("strong", { style: tight === true ? "-webkit-line-clamp:1" : "", text: [s.title, s.subtitle].filter(Boolean).join(" ") }),
+  el("div", {}, el("span", { class: "tag k-" + s.class, text: CLASSES[s.class] }), `${s.levels.slice(0, 3).join(" ")}　${num(s.notes)}ノーツ`),
+  el("div", { class: tight === true ? "muted cut" : "muted", "data-spare": 2, text: `目標 ${goal(s)}　${s.arrange}・${s.gauge}` }));
+
+function diff(now, was, goodWhenUp) {
+  if (was === null) return el("span", { class: "muted", text: " 初" });
+  const n = now - was, good = n !== 0 && (n > 0) === goodWhenUp;
+  return el("span", { class: good ? "up" : n ? "down" : "muted", text: " " + signed(n) });
+}
+
+function result(d) {
+  const old = d.best && d.best.finished_before ? d.best : null;
+  const kids = [el("div", {},
+    el("div", { class: "muted cut", text: d.title }),
+    el("div", { class: (d.lamp_up && d.best ? "head up " : "head ") + lampClass(d.lamp), text: d.lamp_up && d.best ? `▲ ${d.lamp}` : d.lamp }, d.lamp_up && d.best ? el("span", { class: "muted", style: "font-weight:400", text: `${d.best.lamp} から` }) : null))];
+  kids.push(el("div", { class: "stats" },
+    el("div", {}, "BP ", el("b", { text: num(d.bp) }), d.cut ? null : diff(d.bp, old && old.bp, false)),
+    el("div", {}, "スコア ", el("b", { text: num(d.ex) }), d.cut ? el("span", { class: "muted", text: " 途中まで" }) : diff(d.ex, old && old.ex, true))));
+  if (d.done) {
+    const g = d.done, one = (ok, text) => el("span", { class: ok ? "up" : "muted", text: `${ok ? "✓" : "−"} ${text}` });
+    kids.push(el("div", { class: "row", "data-spare": 6, style: "justify-content:flex-start;flex-wrap:wrap" }, el("span", { class: "muted", text: "目標" }),
+      g.lamp ? one(g.lamp_ok, g.lamp) : null, one(g.bp_ok, `BP ${num(g.bp)}以下`), g.ex ? one(g.ex_ok, `スコア ${num(g.ex)}以上`) : null));
+  }
+  if (d.menu_done) kids.push(el("div", { class: "up", text: "今日のメニューを全部遊びました！" }));
+  if (d.error) kids.push(el("section", {}, el("div", { class: "muted", text: d.error })));
+  else {
+    const spots = d.spots || [];
+    kids.push(el("section", {}, el("h2", { text: "ミスが集中した場所" }), spots.length ? el("ul", {}, ...spots.map((s, i) => el("li", i ? { "data-spare": i === 2 ? 1 : 5 } : {},
+      el("span", { text: `${mmss(s.from)}〜${mmss(Math.max(s.to, s.from + 1))}` }), el("b", { text: `${num(s.misses)}回` }),
+      el("span", { class: "cut", text: [...new Set([...s.kinds.map(short), ...s.keys])].slice(0, 3).join("・") })))) : el("div", { text: "集中した場所はありません" })));
+    if (d.trouble.length) kids.push(el("section", { "data-spare": 3 }, el("h2", { text: "この曲で崩れた形（曲全体と比べて）" }),
+      el("div", { class: "chips" }, ...d.trouble.map(t => el("span", { text: `${short(t.name)} ${t.times.toFixed(1)}倍` })))));
+    const all = d.fast + d.slow, slow = all ? Math.round(d.slow * 100 / all) : 50;
+    const notes = [slow >= 60 ? `押すのが遅れぎみ（SLOW ${slow}%）` : slow <= 40 ? `押すのが早すぎ（FAST ${100 - slow}%）` : "",
+      d.late_ms ? `後半、離しが${num(d.late_ms)}ms遅い（力みの可能性）` : ""].filter(Boolean);
+    if (notes.length) kids.push(el("div", { "data-spare": 4, text: notes.join("　") }));
+  }
+  if (d.radar) kids.push(playedRadar(d.radar));
+  if (d.next.length) kids.push(el("section", {}, el("h2", { text: "次のおすすめ" }), ...d.next.map(s => song(s, true))));
+  return kids;
+}
+
+const radarKeys = () => el("div", { class: "keys" }, el("span", { class: "key", text: "この曲" }), el("span", { class: "key you", text: "あなた" }));
+// 結果に出す、小さいレーダー。伸びた項目があれば横に書く
+function playedRadar(r) {
+  const up = r.up.slice().sort((a, b) => (b.to - b.from) - (a.to - a.from));
+  return el("section", { class: "played" }, radarChart({ name: "この曲", values: r.song }, { name: "あなた", values: r.mine }, { w: 196, h: 116, r: 40, digits: 0 }),
+    el("div", { class: "side" }, el("h2", { text: up.length ? "あなたのレーダーが伸びた" : "レーダー" }),
+      ...up.slice(0, 3).map(u => el("div", { class: "up", text: `▲ ${u.axis} ${u.from.toFixed(1)} → ${u.to.toFixed(1)}` })),
+      up.length ? null : el("div", { class: "muted", text: "伸びた項目はありません" }), radarKeys()));
+}
+// 選曲画面で選んでいる曲のレーダー。「譜面傾向」の枠に重ねる
+function radarSong(d) {
+  const g = d.guess, facts = [];
+  const add = (name, value) => facts.push(el("dt", { text: name }), el("dd", { text: value }));
+  if (g) { add("EASY見込み", `約${g.easy}%`); add("予想BP", num(g.bp)); }
+  add("自己ベスト", d.best_bp === null ? "なし" : `BP ${num(d.best_bp)}`);
+  add("ロング・皿", `${num(d.long)}・${num(d.scratch)}`);
+  add("TOTAL", d.total ? num(d.total) : "なし");
+  add("最大の密度", `${num(d.peak)}/秒`);
+  return [el("div", { class: "row top" }, el("b", { class: "cut", text: d.title }), el("span", { text: `${d.levels.slice(0, 1).join("")}　${num(d.notes)}ノーツ` })),
+    el("div", { class: "two" }, radarChart({ name: "この曲", values: d.song }, { name: "あなた", values: d.mine }, { w: 240, h: 188, r: 70, digits: 0 }),
+      el("div", { class: "side" }, radarKeys(), el("dl", { class: "facts" }, ...facts)))];
+}
+
+// ふだんの速さで続けたら、あと何曲で、何時ごろ目標に届くか。1日の区切りに間に合わないときは、それまでに叩けそうな数
+function paceText(left, p) {
+  if (left <= 0) return "今日の目標達成！";
+  if (!p) return "";
+  const end = new Date(p.now * 1000); end.setHours(p.hour, 0, 0, 0);
+  if (end.getTime() <= p.now * 1000) end.setDate(end.getDate() + 1);
+  const finish = new Date(Math.ceil((p.now + left * 3600 / p.per_hour) / 300) * 300000);
+  if (finish > end) {
+    const can = Math.floor(p.per_hour * (end / 1000 - p.now) / 3600e3) * 1000;
+    return can ? `${p.hour}時までに約+${num(can)}` : "";
+  }
+  return `あと${num(Math.ceil(left / p.per_song))}曲・${finish.getHours()}:${String(finish.getMinutes()).padStart(2, "0")}ごろ`;
+}
+
+const headline = d => d.menu ? `${d.menu.stage}　残り${d.menu.left}曲` : "次のおすすめ";
+const behind = d => `新しい曲が${d.behind}曲。おすすめフォルダでE4（かF5）`;
+function select(d) {
+  const kids = [el("div", {}, el("h2", { text: headline(d) }), ...d.next.map(s => song(s)))];
+  if (d.behind) kids.push(el("div", { class: "up", text: behind(d) }));
+  else kids.push(el("div", { class: "muted", text: d.registered ? `「地力ノートのおすすめ」→「${d.menu ? d.menu.stage : "次の10曲"}」にあります` : "地力ノートの画面の手順で1回登録すると、フォルダから選べます" }));
+  return kids;
+}
+
+// 選曲画面の空きに収める形。今日の打鍵数はスキンに出ているので、残りだけを書く
+function small(d) {
+  const t = d.today;
+  return [el("div", { class: "row top" }, el("b", { class: "cut", text: headline(d) }), el("span", { class: t.notes >= t.goal ? "up" : "muted", style: "font-size:12px;white-space:nowrap", text: paceText(t.goal - t.notes, t.pace) || `今日あと ${num(t.goal - t.notes)}ノーツ` })),
+    // 高さに余裕がないので、お知らせを出すときは曲を2つにする
+    d.behind ? el("div", { class: "note up cut", text: behind(d) }) : null,
+    ...d.next.slice(0, d.behind ? 2 : 3).map(s => el("div", { class: "one k-" + s.class },
+      el("strong", { class: "cut", text: [s.title, s.subtitle].filter(Boolean).join(" ") }),
+      el("div", { class: "cut" }, el("em", { text: `${CLASSES[s.class]} ${s.levels.slice(0, 1).join("")}` }), `　${s.goal_lamp ? s.goal_lamp + "・" : ""}BP ${num(s.goal_bp)}以下`)))].filter(Boolean);
+}
+
+// ゲームのゲージと同じ50マス
+function gauge(t) {
+  const lit = t.notes >= t.goal ? 50 : t.notes ? Math.max(1, Math.floor(t.notes * 50 / t.goal)) : 0;
+  return el("div", { class: "gauge" }, ...Array.from({ length: 50 }, (_, i) => el("i", { class: i < lit ? "on" : "" })));
+}
+
+let turn = 0;
+function tell() {
+  if (turn) window.ipc.postMessage(`h:${turn}:` + Math.ceil(box.offsetHeight * devicePixelRatio));
+}
+// 置ける高さに入りきらないときは、なくても困らない行から省く
+function fit(room) {
+  const spare = [...box.querySelectorAll("[data-spare]")].sort((a, b) => a.dataset.spare - b.dataset.spare);
+  while (room && box.offsetHeight > room && spare.length) spare.shift().remove();
+}
+function draw(d, n, room) {
+  turn = n;
+  if (d.scene === "radar") { box.className = "radar-box"; box.replaceChildren(...radarSong(d)); return tell(); }
+  const t = d.today;
+  box.className = d.compact ? "small" : "";
+  if (d.compact) box.replaceChildren(...small(d));
+  else box.replaceChildren(...(d.scene === "result" ? result(d) : select(d)),
+    el("section", {}, el("div", { class: "row" }, el("span", {}, "今日 ", el("strong", { text: num(t.notes) }), ` / ${num(t.goal)}`),
+      el("span", { class: "muted", text: paceText(t.goal - t.notes, t.pace) || `あと ${num(t.goal - t.notes)}` })),
+      gauge(t)));
+  fit(room);
+  tell();
+}
+if (window.ipc) { addEventListener("resize", tell); window.ipc.postMessage("ready"); }
+</script>
+</body>
+</html>

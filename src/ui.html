@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BMS地力ノート</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #efefec; --surface: #ffffff; --raised: #f4f4f1; --line: #dcdcd7; --text: #18191b; --muted: #5c6066; --off: #dededa;
+  --blue: #1f74d6; --zone: #d92f55; --zone-off: #f3d5db; --orange: #e2611d; --up: #0a6b22; --bad: #b52a2b; --note: #fff0c9; --main: #1b64be;
+  --easy: #0b6b3f; --fit: #1458ad; --weak: #6a3cc0; --hard: #964600; --rush: #b3261e; --peak: #a3145f;
+  --l-failed: #9a7070; --l-assist: #8f55d6; --l-easy: #1f9444; --l-normal: #1f74d6; --l-hard: #d63a3a; --l-ex: #c79200; --l-fc: #0f97a8;
+  --fig: Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0f1012; --surface: #191b1e; --raised: #23262a; --line: #32363b; --text: #f2f3f4; --muted: #a5abb3; --off: #2b2f34;
+    --blue: #3f97f6; --zone: #ff5a78; --zone-off: #43282f; --orange: #f0752f; --up: #55d86a; --bad: #ff8a8a; --note: #3a2f12; --main: #1f6fd0;
+    --easy: #52cf93; --fit: #6cb2ff; --weak: #bd9dff; --hard: #ffab57; --rush: #ff7d74; --peak: #ff7ab8;
+    --l-failed: #8d6666; --l-assist: #b184f2; --l-easy: #45c766; --l-normal: #4aa0ff; --l-hard: #ff6161; --l-ex: #f2c230; --l-fc: #35d3e6;
+  }
+}
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--page); color: var(--text); font: 16px/1.6 "Yu Gothic UI", "Hiragino Sans", "Noto Sans JP", Meiryo, sans-serif; }
+[hidden] { display: none !important; }
+h1, h2, h3, h4, p { margin: 0; }
+h1 { font-size: 16px; white-space: nowrap; } h2 { font-size: 17px; line-height: 1.4; } h3 { font-size: 15px; }
+.muted { color: var(--muted); font-size: 14px; }
+.good { color: var(--up); font-weight: 700; } .worse { color: var(--bad); }
+
+header { position: sticky; top: 0; z-index: 5; background: var(--page); border-bottom: 1px solid var(--line); }
+header > div { max-width: 1160px; margin: 0 auto; padding: 0 20px; display: flex; align-items: center; gap: 0 20px; }
+nav { display: flex; gap: 2px; }
+nav button { all: unset; cursor: pointer; padding: 14px 14px 11px; border-bottom: 3px solid transparent; color: var(--muted); font-weight: 600; white-space: nowrap; }
+nav button:hover { color: var(--text); } nav button[aria-current="page"] { color: var(--text); border-color: var(--blue); }
+#mini, #mini[hidden] + #status { margin-left: auto; }
+#mini { font: 600 15px var(--fig); white-space: nowrap; }
+#status { font-size: 13px; color: var(--muted); } #status::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--up); }
+#status.wait::before { background: var(--l-ex); }
+
+main { max-width: 1160px; margin: 0 auto; padding: 20px 20px 48px; display: grid; gap: 16px; }
+#banners { display: grid; gap: 12px; } #banners:empty { display: none; }
+.banner { border-radius: 10px; padding: 12px 16px; background: var(--note); overflow-wrap: anywhere; }
+.banner.error { border: 2px solid var(--bad); background: var(--surface); } .banner b { display: block; }
+.tab { display: grid; gap: 16px; align-items: start; grid-template-columns: minmax(0, 1fr); }
+.col { display: grid; gap: 16px; }
+.card { background: var(--surface); border-radius: 12px; padding: 20px; display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.row { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 16px; flex-wrap: wrap; }
+.sect { display: grid; gap: 10px; padding-top: 16px; border-top: 1px solid var(--line); }
+
+/* 今日の打鍵数 */
+.count { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px 24px; flex-wrap: wrap; }
+.big { font: 700 64px/.95 var(--fig); font-variant-numeric: tabular-nums; } .unit { font-size: 20px; font-weight: 400; color: var(--muted); margin-left: 8px; }
+.eta { text-align: right; } .eta strong { display: block; font-size: 20px; line-height: 1.35; }
+.gauge { display: grid; grid-template-columns: repeat(50, 1fr); gap: 3px; height: 30px; }
+.gauge i { background: var(--off); border-radius: 2px; } .gauge i:nth-child(n+41) { background: var(--zone-off); }
+.gauge i.on { background: var(--blue); } .gauge i.on:nth-child(n+41) { background: var(--zone); }
+.meter { height: 8px; border-radius: 4px; background: var(--off); overflow: hidden; } .meter > i { display: block; height: 100%; background: var(--blue); }
+
+/* 曲 */
+.title { font-size: 26px; line-height: 1.3; font-weight: 700; overflow-wrap: anywhere; }
+.sub { font-size: 20px; line-height: 1.35; font-weight: 700; overflow-wrap: anywhere; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chip { background: var(--raised); border-radius: 6px; padding: 2px 10px; font-size: 14px; } .chip.up { color: var(--up); font-weight: 700; }
+.kind { border-radius: 6px; padding: 2px 10px; font-size: 14px; font-weight: 700; white-space: nowrap; color: var(--k); background: color-mix(in srgb, var(--k) 16%, transparent); }
+.k-easy { --k: var(--easy); } .k-fit { --k: var(--fit); } .k-weak { --k: var(--weak); } .k-hard { --k: var(--hard); } .k-rush { --k: var(--rush); } .k-peak { --k: var(--peak); }
+.lamp { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; } .lamp::before { content: ""; width: 10px; height: 1em; border-radius: 3px; background: var(--l); flex: none; }
+.lampbar { width: 8px; border-radius: 3px; background: var(--l); align-self: stretch; }
+.l-none { --l: var(--off); } .l-failed { --l: var(--l-failed); } .l-assist { --l: var(--l-assist); } .l-easy { --l: var(--l-easy); } .l-normal { --l: var(--l-normal); } .l-hard { --l: var(--l-hard); } .l-ex { --l: var(--l-ex); } .l-fc { --l: var(--l-fc); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 12px 14px; margin: 0; }
+.stats.three { grid-template-columns: 1.1fr .8fr 1.3fr; } .stats .v small { white-space: nowrap; }
+.stats dt { font-size: 13px; color: var(--muted); } .stats dd { margin: 0; }
+.stats .v { font: 700 28px/1.2 var(--fig); font-variant-numeric: tabular-nums; } .stats .v small { font-size: 15px; font-weight: 400; margin-left: 4px; } .stats .w { font-size: 18px; line-height: 1.4; font-weight: 700; padding: 4px 0; }
+.goal { background: var(--raised); border-radius: 10px; padding: 14px 16px; display: grid; gap: 10px; }
+.goal button.act { background: var(--surface); }
+.facts { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; }
+.facts dt { color: var(--muted); font-size: 14px; } .facts dd { margin: 0; }
+.judges { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 8px; margin: 0; }
+.judges dt { font-size: 13px; color: var(--muted); } .judges dd { margin: 0; font: 600 18px var(--fig); font-variant-numeric: tabular-nums; }
+.fs { display: flex; gap: 2px; height: 12px; margin: 4px 0; } .fs i { border-radius: 3px; min-width: 2px; } .fs .f { background: var(--blue); } .fs .s { background: var(--orange); }
+.key::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; background: var(--c); }
+
+/* 今日のメニュー */
+.stages { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.stages button { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 0 12px; align-items: center; padding: 10px 14px; border-radius: 10px; background: var(--raised); }
+.stages button:hover, .songs button:hover, .folders button:hover { background: color-mix(in srgb, var(--text) 10%, var(--surface)); }
+.stages .on { box-shadow: inset 0 0 0 2px var(--blue); } .stages .no { grid-row: 1 / 3; }
+.stages .n { font: 600 18px var(--fig); grid-row: 1 / 3; grid-column: 3; } .stages .muted { grid-column: 2; line-height: 1.4; } .stages b { line-height: 1.4; }
+.no { width: 28px; height: 28px; border-radius: 50%; background: var(--off); display: grid; place-items: center; font: 700 15px var(--fig); flex: none; }
+
+/* 曲の一覧 */
+.folders { display: grid; gap: 2px; align-content: start; }
+.folders button { all: unset; box-sizing: border-box; cursor: pointer; display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 9px 12px; border-radius: 8px; font-weight: 600; }
+.folders button::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--k, var(--muted)); flex: none; } .folders button span { flex: 1; }
+.folders button b { font: 600 15px var(--fig); color: var(--muted); } .folders button[aria-current="true"] { background: var(--raised); box-shadow: inset 0 0 0 2px var(--blue); }
+.songs { list-style: none; margin: 0; padding: 0; } .songs > li + li { border-top: 1px solid var(--line); }
+.songs .song { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; gap: 0 14px; padding: 11px 6px; align-items: center; }
+.songs button { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; border-radius: 8px; } .songs button[aria-current="true"] { background: var(--raised); }
+.song b { overflow-wrap: anywhere; line-height: 1.45; } .song .aim { text-align: right; font-size: 14px; line-height: 1.5; } .song .aim .muted { font-size: 13px; }
+.song .muted { line-height: 1.5; } .song .kind { font-size: 13px; padding: 0 7px; margin-right: 6px; }
+
+/* 分析 */
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 7px 5px; border-top: 1px solid var(--line); vertical-align: top; } thead th { border-top: 0; font-size: 13px; line-height: 1.35; vertical-align: bottom; }
+th { font-weight: 400; color: var(--muted); font-size: 14px; } th:first-child { text-align: left; white-space: nowrap; }
+td small { display: block; color: var(--muted); } td b { color: var(--bad); }
+.scroll { overflow-x: auto; }
+.spots { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; } .spots li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 0 12px; align-items: center; } .spots .no { grid-row: 1 / 3; } .spots .muted { grid-column: 2; }
+.plot { display: block; width: 100%; height: 150px; border-radius: 6px; touch-action: pan-y; }
+.plot .n { fill: var(--muted); opacity: .5; } .plot .m { fill: var(--bad); } .plot .band { fill: var(--blue); opacity: .24; } .plot .base { stroke: var(--line); } .plot .cur { fill: none; stroke: var(--text); }
+.rate { display: grid; grid-template-columns: 1fr 56px; gap: 8px; align-items: center; min-width: 110px; } .rate i { display: block; height: 10px; border-radius: 0 4px 4px 0; background: var(--bad); min-width: 1px; }
+.board { display: grid; grid-template-columns: 1.25fr 4fr; gap: 14px; align-items: center; max-width: 560px; }
+.board div { display: grid; place-content: center; text-align: center; border-radius: 6px; border: 1px solid var(--line); background: color-mix(in srgb, var(--bad) var(--h), var(--raised)); line-height: 1.25; font-size: 13px; }
+.board div b { font: 700 18px/1.2 var(--fig); } .board .dish { aspect-ratio: 1; border-radius: 50%; }
+.board .keys { all: unset; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-auto-rows: 74px; gap: 5px; } .board .keys div { grid-column: var(--c) / span 2; grid-row: var(--r); }
+.guess { border: 1px dashed var(--muted); border-radius: 6px; padding: 0 8px; font-size: 13px; }
+
+/* 成長 */
+.plan { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; } .plan li { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; }
+.plan .kind { text-align: center; padding: 2px 0; } .plan .n { font: 600 16px var(--fig); white-space: nowrap; } .plan .full { color: var(--up); } .plan .meter { grid-column: 2 / 4; height: 6px; }
+.tips { display: grid; gap: 18px; } .tips h4 { font-size: 16px; } .tips p { margin-top: 2px; }
+.bars { display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; height: 110px; }
+.bars button { all: unset; cursor: pointer; display: flex; align-items: flex-end; border-radius: 4px; } .bars button:hover { background: var(--raised); }
+.bars i { display: block; width: 100%; max-width: 32px; margin: 0 auto; background: var(--blue); border-radius: 4px 4px 0 0; } .bars button[aria-pressed="false"] i { opacity: .5; }
+.days { display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); text-align: center; } .days b { color: var(--text); }
+.plain { list-style: none; margin: 0; padding: 0; } .plain li { padding: 8px 0; } .plain li + li { border-top: 1px solid var(--line); }
+.quote { background: var(--raised); border-radius: 10px; padding: 14px 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* レーダー */
+/*RADAR-CSS*/
+.radarbox { display: grid; gap: 6px; justify-items: center; } .radarbox .radar { max-width: 340px; }
+.axes { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.axes button { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: grid; grid-template-columns: 82px minmax(0, 1fr) 58px 64px; gap: 0 10px; align-items: center; padding: 7px 12px; border-radius: 8px; }
+.axes button:hover { background: color-mix(in srgb, var(--text) 10%, var(--surface)); } .axes button[aria-pressed="true"] { background: var(--raised); box-shadow: inset 0 0 0 2px var(--blue); }
+.axes b { font: 700 18px var(--fig); text-align: right; font-variant-numeric: tabular-nums; } .axes .up, .axes .muted:last-child { text-align: right; font-size: 14px; font-variant-numeric: tabular-nums; }
+.plain .got { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; } .plain .got b { font: 600 16px var(--fig); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* ボタンと入力 */
+.btns { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+button.act { font: inherit; font-weight: 600; padding: 8px 16px; min-height: 42px; border-radius: 8px; border: 0; background: var(--raised); color: var(--text); cursor: pointer; }
+button.act:hover { background: color-mix(in srgb, var(--text) 14%, var(--surface)); } button.act:disabled { opacity: .45; cursor: default; }
+button.act.main { background: var(--main); color: #fff; } button.act.main:hover { background: color-mix(in srgb, var(--main) 85%, #fff); }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible, .plot:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+summary { cursor: pointer; font-weight: 600; } details[open] > summary { margin-bottom: 12px; }
+.groups { display: grid; gap: 16px; align-items: start; }
+label.f { display: grid; gap: 6px; } label.f :is(input, select), textarea { font: inherit; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--page); color: var(--text); width: 100%; } textarea { font-size: 14px; }
+label.check { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; align-items: start; cursor: pointer; }
+label.check input { grid-column: 2; grid-row: 1; appearance: none; width: 46px; height: 26px; border-radius: 13px; margin: 0; background: var(--muted); position: relative; cursor: pointer; }
+label.check input::after { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .12s; } label.check input:checked { background: var(--main); } label.check input:checked::after { transform: translateX(20px); }
+label.check > span { grid-column: 1; grid-row: 1; } label.check .muted { display: block; }
+.steps { margin: 0; padding-left: 1.4em; } code { overflow-wrap: anywhere; user-select: all; }
+.card { scroll-margin-top: 72px; }
+.qr { background: #fff; padding: 8px; width: 196px; border-radius: 8px; } .qr img { display: block; width: 180px; height: 180px; }
+#savebar { position: sticky; bottom: 12px; display: flex; gap: 8px 16px; align-items: center; flex-wrap: wrap; background: var(--raised); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; box-shadow: 0 6px 24px #0005; }
+
+@media (min-width: 820px) {
+  .two { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); } .two > .wide { grid-column: 1 / -1; }
+  .side { grid-template-columns: 250px minmax(0, 1fr); } .side > .stick { position: sticky; top: 72px; }
+  .look { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-template-rows: auto 1fr; } .look > #analysis { grid-column: 2; grid-row: 1 / 3; }
+  .half, .groups { grid-template-columns: repeat(2, minmax(0, 1fr)); } .half > .wide { grid-column: 1 / -1; }
+  .shape { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 16px 28px; align-items: center; }
+}
+@media (max-width: 819px) {
+  header { top: -42px; } header > div { flex-wrap: wrap; padding: 0 16px; gap: 0 12px; } header h1, #mini, #status { line-height: 42px; }
+  #status { font-size: 0; } #status.wait { font-size: 13px; line-height: 1.5; } nav { order: 9; width: 100%; } nav button { flex: 1; text-align: center; padding: 10px 0 8px; }
+  main { padding: 16px 12px 40px; } .card { padding: 16px; } .big { font-size: 52px; } .gauge { gap: 1px; height: 26px; } .eta { text-align: left; }
+  .folders { display: flex; flex-wrap: wrap; gap: 6px; } .folders button { padding: 7px 10px; background: var(--raised); font-size: 14px; }
+  .songs .song { grid-template-columns: 8px minmax(0, 1fr); } .song .aim { grid-column: 2; text-align: left; display: flex; flex-wrap: wrap; gap: 0 14px; align-items: baseline; } .lampbar { grid-row: 1 / 3; } .title { font-size: 22px; }
+  .plan .muted { grid-column: 1 / 4; grid-row: 2; } .plan .meter { grid-column: 1 / 4; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header><div>
+  <h1>BMS地力ノート</h1>
+  <nav id="tabs" aria-label="画面の切り替え">
+    <button type="button" data-go="today">今日</button><button type="button" data-go="songs">曲</button><button type="button" data-go="look">分析</button><button type="button" data-go="grow">成長</button><button type="button" data-go="settings" hidden>設定</button>
+  </nav>
+  <span id="mini"></span><span id="status" class="wait" role="status">読み込み中…</span>
+</div></header>
+<main>
+  <div id="banners"></div>
+  <div class="tab two" data-tab="today">
+    <section class="card wide" id="today" hidden></section>
+    <div class="col"><section class="card" id="next" hidden></section></div>
+    <div class="col"><section class="card" id="last" hidden></section><section class="card" id="me" hidden></section><section class="card" id="menu" hidden></section></div>
+  </div>
+  <div class="tab side" data-tab="songs" hidden>
+    <section class="card stick" id="folders" hidden></section>
+    <section class="card" id="shelf" hidden></section>
+  </div>
+  <div class="tab look" data-tab="look" hidden>
+    <section class="card" id="result" hidden></section>
+    <section class="card" id="analysis" hidden></section>
+    <section class="card" id="plays" hidden></section>
+  </div>
+  <div class="tab half" data-tab="grow" hidden>
+    <section class="card wide" id="shape" hidden></section>
+    <section class="card" id="growth" hidden></section>
+    <section class="card" id="day" hidden></section>
+  </div>
+  <div class="tab" data-tab="settings" id="settings" hidden>
+    <form id="form" class="groups">
+      <div class="card"><h2>基本</h2>
+        <label class="f">1日の目標ノーツ数<input name="goal" type="number" min="1" max="10000000" required></label>
+        <label class="f">日付が変わる時刻（0〜23時）<input name="day_start_hour" type="number" min="0" max="23" required>
+          <span class="muted">夜中に遊ぶ日は、たとえば5にすると朝5時までが前の日になります。</span></label>
+        <label class="check"><input name="follow" type="checkbox"><span>BMZを開いたら、このツールも自動で開く
+          <span class="muted">最小化で開きます。ONにすると、Windowsの起動時に小さな見張り役（画面なし）が動くよう登録します。</span>
+          <span id="followstop" style="display:block" hidden>いまはWindowsの設定で止められています。Windowsの「設定」→「アプリ」→「スタートアップ」で「BMS地力ノート」をオンにしてください。</span></span></label>
+        <label class="check"><input name="pace" type="checkbox"><span>「あと何曲・何時ごろ」を出す
+          <span class="muted">直近100回の遊ぶ速さから計算します。長い休憩は入れません。</span></span></label>
+      </div>
+      <div class="card"><h2>おすすめの曲</h2>
+        <label class="f">今日のメニューの長さ<select name="menu_minutes"><option value="0">出さない</option><option value="30">30分</option><option value="60">1時間</option><option value="90">1時間半</option><option value="120">2時間</option><option value="180">3時間</option></select>
+          <span class="muted">BMZに「今日①②③」のフォルダを出します。</span></label>
+        <label class="check"><input name="again_folder" type="checkbox"><span>「更新ねらい」のフォルダを出す
+          <span class="muted">前に遊んだ曲のうち、いまの実力ならランプが上がりそうな曲です。</span></span></label>
+        <label class="check"><input name="f5_note" type="checkbox"><span>BMZのフォルダが古くなったら、選曲画面で知らせる</span></label>
+        <label class="check"><input name="recommend_tabled_only" type="checkbox"><span>難易度表にある曲だけにする</span></label>
+        <label class="f">おすすめに出さない、最近遊んだ曲の日数<input name="recommend_skip_days" type="number" min="0" max="30" required></label>
+        <div class="muted">フォルダの設定を変えたあとは、BMZのおすすめフォルダでE4ボタンかF5キーを押すと反映されます（E4は、「曲」の画面にある方法で1回だけ割り当てが必要です）。</div>
+      </div>
+      <div class="card"><h2>ゲーム画面に重ねる表示</h2>
+        <div class="muted">「地力ノート」を組み込んだスキンを使うときは、3つとも「出さない」にしてください（二重に出るため）。BMZのリザルトと選曲の画面にだけ出ます。プレイ中は消えます。BMZの画面モードは「枠なし全画面」か「ウィンドウ」にしてください。</div>
+        <label class="f">リザルト<select name="overlay_result"><option value="free">隠れない場所（m-select用）</option><option value="right_bottom">右下</option><option value="right_top">右上</option><option value="left_bottom">左下</option><option value="left_top">左上</option><option value="off">出さない</option></select></label>
+        <label class="f">選曲<select name="overlay_select"><option value="free">隠れない場所（m-select用・小さい表示）</option><option value="right_bottom">右下</option><option value="right_top">右上</option><option value="left_bottom">左下</option><option value="left_top">左上</option><option value="off">出さない</option></select></label>
+        <label class="f">選曲で、選んでいる曲のレーダー<select name="overlay_radar"><option value="free">「譜面傾向」の上（m-select用）</option><option value="right_bottom">右下</option><option value="right_top">右上</option><option value="left_bottom">左下</option><option value="left_top">左上</option><option value="off">出さない</option></select></label>
+        <div id="helper" class="goal" hidden></div>
+        <label class="f">大きさ<select name="overlay_size"><option value="s">小</option><option value="m">ふつう</option><option value="l">大</option></select></label>
+        <div class="btns"><button class="act" type="button" data-try="result">リザルトを試す</button><button class="act" type="button" data-try="select">選曲を試す</button><span id="trynote" class="muted" role="status"></span></div>
+      </div>
+      <div class="card"><h2>スマホとその他</h2>
+        <label class="check"><input name="lan_enabled" type="checkbox"><span>スマホからも見られるようにする
+          <span class="muted">同じWi-Fiにつながった機器から、この画面を見られます（設定の変更はできません）。外出先のWi-FiではOFFにしてください。</span></span></label>
+        <div id="lan" class="col"></div>
+        <details id="advanced"><summary>BMZの記録が見つからないとき</summary><div class="col">
+          <label class="f">BMZのデータフォルダ<input name="bmz_data_dir" type="text" placeholder="空欄なら自動で探します" spellcheck="false"></label>
+          <label class="f">BMZのプロフィール名<input name="profile" type="text" placeholder="空欄なら使用中のものを使います" spellcheck="false"></label></div></details>
+        <label class="check"><input name="claude_auto" type="checkbox"><span>Claudeのコメントを、1日1回自動でもらう
+          <span class="muted">日付が変わった後に、遊んだ日のまとめ（曲名と数字だけ）をAnthropicに送ります。下の「Claudeのコメント」の準備が必要です。</span></span></label>
+        <label class="f">Claudeに伝える実力や目標（空欄でもかまいません）<input name="about_me" type="text" maxlength="200" placeholder="例: 弐寺は7段。毎日続けるのが目標"></label>
+      </div>
+    </form>
+    <div id="savebar" hidden><button class="act main" type="submit" form="form">設定を保存</button><span id="saved" role="status"></span></div>
+    <div class="groups">
+      <div class="card"><h2>Claudeのコメント</h2>
+        <div class="muted">使わなくても、ほかの機能はすべて動きます。「成長」の文章をコピーして貼り付けるだけなら、ここの準備はいりません。</div>
+        <div id="keystate"></div>
+        <details id="keyhelp"><summary>自動で出すための準備</summary>
+          <ol class="steps">
+            <li>ブラウザで platform.claude.com を開き、Claude Consoleに登録する（ふだんのClaudeとは別の登録で、使った分だけ料金がかかります）</li>
+            <li>支払いの画面で残高を入れる。使いすぎが心配なら、上限も決めておく</li>
+            <li>APIキーを作り、下の欄に貼り付けて「キーを保存」を押す</li>
+          </ol>
+          <div class="muted">Anthropicの公式ツール ant で「ant auth login」を済ませていれば、キーがなくても使えます。料金は1回あたり数円の見込みです。</div>
+        </details>
+        <form id="keyform" class="col">
+          <label class="f">APIキー<input name="key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…">
+            <span class="muted">キーはWindowsの資格情報マネージャーに保存し、この画面には二度と出しません。</span></label>
+          <div class="btns"><button class="act" type="submit">キーを保存</button><button class="act" type="button" id="keyclear">保存したキーを消す</button><span id="keynote" class="muted" role="status"></span></div>
+        </form>
+      </div>
+      <div class="card"><h2>ツールの終了</h2><span class="muted" id="howquit"></span>
+        <div class="btns"><button class="act" id="quit" type="button">ツールを終了</button></div></div>
+    </div>
+  </div>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const num = n => Math.round(n).toLocaleString("ja-JP");
+const signed = n => n > 0 ? "+" + num(n) : n < 0 ? "−" + num(-n) : "±0";
+// 曲名などは必ず文字として入れる (HTMLとして解釈させない)
+function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) k === "class" ? e.className = v : k === "text" ? e.textContent = v : e.setAttribute(k, v);
+  e.append(...kids.filter(k => k !== null && k !== undefined));
+  return e;
+}
+const say = (text, fine) => { if ($("status").textContent !== text) $("status").textContent = text; $("status").className = fine ? "" : "wait"; };
+let rev = "", data = null, picked = null, lastId = null, shownId = null, formFilled = false, stopped = false;
+
+// ふだんの速さで続けたら、あと何曲で、何時ごろ目標に届くか。1日の区切りに間に合わないときは、それまでに叩けそうな数
+function paceText(left, p) {
+  if (left <= 0) return "今日の目標達成！";
+  if (!p) return "";
+  const end = new Date(p.now * 1000); end.setHours(p.hour, 0, 0, 0);
+  if (end.getTime() <= p.now * 1000) end.setDate(end.getDate() + 1);
+  const finish = new Date(Math.ceil((p.now + left * 3600 / p.per_hour) / 300) * 300000);
+  if (finish > end) {
+    const can = Math.floor(p.per_hour * (end / 1000 - p.now) / 3600e3) * 1000;
+    return can ? `${p.hour}時までに約+${num(can)}` : "";
+  }
+  return `あと${num(Math.ceil(left / p.per_song))}曲・${finish.getHours()}:${String(finish.getMinutes()).padStart(2, "0")}ごろ`;
+}
+
+/*RADAR*/
+
+// ---- 画面の切り替え ----
+const store = { get: k => { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) { /* 覚えられなくても動く */ } } };
+let tab = "", folder = store.get("folder");
+function go(name, keep) {
+  if (![...document.querySelectorAll("[data-tab]")].some(t => t.dataset.tab === name)) name = "today";
+  const moved = tab !== name;
+  tab = name; store.set("tab", name);
+  for (const t of document.querySelectorAll("[data-tab]")) t.hidden = t.dataset.tab !== name;
+  for (const b of document.querySelectorAll("[data-go]")) b.dataset.go === name ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current");
+  $("mini").hidden = name === "today";
+  if (moved && !keep) scrollTo(0, 0);
+}
+for (const b of document.querySelectorAll("[data-go]")) b.onclick = () => go(b.dataset.go);
+go(location.hash.slice(1) || store.get("tab") || "today", true);
+
+const mutedText = text => el("div", { class: "muted", text });
+const padHelp = () => el("details", {}, el("summary", { text: "コントローラー（フェニワンなど）のE4ボタンで更新できるようにする" }), el("ol", { class: "steps" }, ...[
+  "BMZの選曲画面で、左上の「Key Config」を押す（キーボードの6でも開きます）",
+  "「共通・選曲」を開く",
+  "「RELOAD (CONTROLLER)」を選んで決定する（「戻る」から上に回すと近いです）",
+  "コントローラーのE4を押す。「E4と同じボタン」という注意が出ても、そのままで大丈夫です"].map(text => el("li", { text }))),
+  mutedText("割り当ては1回だけです。E4の、プレイ中の役目は変わりません。"));
+const button = (text, act, main) => { const b = el("button", { class: main ? "act main" : "act", type: "button", text }); b.onclick = act; return b; };
+// ランプの色。名前は必ず文字でも出す
+const lampClass = l => !l || l === "記録なし" ? "l-none" : l === "FAILED" ? "l-failed" : l.includes("ASSIST") ? "l-assist" : l.startsWith("EX") ? "l-ex" : l.startsWith("HARD") ? "l-hard" : l.startsWith("EASY") ? "l-easy" : l === "CLEAR" ? "l-normal" : "l-fc";
+const lamp = l => el("span", { class: "lamp " + lampClass(l), text: l || "記録なし" });
+const stat = (name, value, ...below) => el("div", {}, el("dt", { text: name }), el("dd", {}, value, ...below));
+const fig = (value, small) => el("div", { class: "v" }, value, small ? el("small", { text: small }) : null);
+
+function drawToday(t) {
+  const share = Math.min(1, t.notes / t.goal), done = t.notes >= t.goal, box = $("today"); box.hidden = false;
+  // ゲームのゲージと同じ50マス。1ノーツでも叩いたら1マス点ける
+  const lit = done ? 50 : t.notes ? Math.max(1, Math.floor(share * 50)) : 0;
+  const pace = !done && data.pace ? paceText(t.goal - t.notes, data.pace) : "";
+  const eta = done ? "目標達成！" : pace || (t.songs_left !== null ? `あと約${num(t.songs_left)}曲` : "");
+  $("mini").textContent = `今日 ${num(t.notes)} / ${num(t.goal)}`;
+  box.replaceChildren(
+    el("div", { class: "row" }, el("h2", { text: `今日（${t.label}）叩いたノーツ` }), el("span", { class: "muted", text: `${t.plays}回プレイ` })),
+    el("div", { class: "count" }, el("div", { class: "big" }, num(t.notes), el("span", { class: "unit", text: `/ ${num(t.goal)}` })),
+      el("div", { class: "eta" }, el("strong", { text: eta }), done ? null : el("span", { class: "muted", text: `残り ${num(t.remaining)}ノーツ${pace ? "・ふだんの速さで計算" : ""}` }))),
+    el("div", { class: "gauge", role: "progressbar", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.floor(share * 100), "aria-label": "目標までの進み" },
+      ...Array.from({ length: 50 }, (_, i) => el("i", { class: i < lit ? "on" : "" }))));
+  if (t.unrecorded_notes > 0) box.append(mutedText(`アシストなどでスコアが残らないプレイの ${num(t.unrecorded_notes)} ノーツを含みます。`));
+}
+
+const change = (n, goodWhenUp) => el("span", { class: n === 0 ? "" : (n > 0) === goodWhenUp ? "good" : "worse", text: n === 0 ? "同じ" : signed(n) });
+
+// 結果のうち、「今日」と「分析」の両方に出す所
+function facts(p) {
+  const cut = p.unplayed > 0, b = p.best, chips = [];
+  const firstFinish = b && !b.finished_before && ["FAILED", "記録なし"].includes(b.lamp) && !cut;
+  const comparable = b && !cut && !firstFinish;
+  if (!cut && !p.course && !b) chips.push(["はじめての記録", 1]);
+  if (firstFinish) chips.push(["はじめて最後まで完走", 1]);
+  if (b && p.lamp_up && p.clear !== "Failed") chips.push(["ランプ更新", 1]);
+  if (comparable && p.score_up) chips.push(["スコア更新", 1]);
+  if (comparable && p.bp_up) chips.push(["BP更新", 1]);
+  if (cut) chips.push([`途中終了（残り${num(p.unplayed)}ノーツ）`, 0]);
+  const done = data.next && data.next.done;
+  if (done && done.play_id === p.id) {
+    if (done.lamp) chips.push([done.lamp_ok ? `目標のランプ達成（${done.lamp}）` : `目標のランプは${done.lamp}`, done.lamp_ok]);
+    chips.push([done.bp_ok ? `目標のBP達成（${num(done.bp)}以下）` : `目標のBPは${num(done.bp)}以下`, done.bp_ok]);
+    if (done.ex) chips.push([done.ex_ok ? `目標のスコア達成（${num(done.ex)}以上）` : `目標のスコアは${num(done.ex)}以上`, done.ex_ok]);
+  }
+  const best = (value, now, was, up) => el("div", { class: "muted" }, ...(!b ? ["ベスト なし"] : !comparable && !b.finished_before ? ["ベスト 途中終了のみ"] : [`ベスト ${value}`, comparable ? "（" : "", comparable ? change(now - was, up) : "", comparable ? "）" : ""]));
+  return {
+    chips: chips.length ? el("div", { class: "chips" }, ...chips.map(([t, up]) => el("span", { class: up ? "chip up" : "chip", text: (up ? "▲ " : "") + t }))) : null,
+    stats: el("dl", { class: "stats three" },
+      stat("ランプ", el("div", { class: "w" }, lamp(p.lamp)), mutedText(`ベスト ${b ? b.lamp : "なし"}`)),
+      stat("BP", fig(num(p.bp_played)), best(b && num(b.bp), p.bp, b && b.bp, false)),
+      stat("スコア", fig(num(p.ex), cut ? "途中まで" : `${p.rank}・${p.rate.toFixed(1)}%`), best(b && num(b.ex), p.ex, b && b.ex, true))),
+  };
+}
+const playName = p => el("div", {}, el("div", { class: "sub", text: [p.title, p.subtitle].filter(Boolean).join(" ") }), mutedText([p.artist, ...p.levels].filter(Boolean).join("　")));
+
+// 「今日」に出す、直前の結果の短い形
+function drawLast(p) {
+  const box = $("last"); box.hidden = !p;
+  if (!p) return;
+  const f = facts(p), r = analyses.get(p.id), a = r && r.analysis, spot = a && a.spots[0];
+  box.replaceChildren(el("div", { class: "row" }, el("h2", { text: "直前の結果" }), el("span", { class: "muted", text: `${p.day} ${p.clock}` })), playName(p), ...[f.chips].filter(Boolean), f.stats,
+    ...(spot ? [el("div", {}, mutedText("ミスがいちばん集中した場所"), el("strong", { text: `${mmss(spot.from)}〜${mmss(Math.max(spot.to, spot.from + 1))}` }), `　ミス${spot.misses}回${spot.kinds.length ? "　" + spot.kinds.join("・") : ""}`)] : []),
+    el("div", { class: "btns" }, button("くわしく見る", () => { picked = null; draw(); go("look"); })));
+}
+
+function drawResult(p, isLatest) {
+  const box = $("result"); box.hidden = false;
+  const f = facts(p), all = p.fast + p.slow, share = all ? p.fast / all : 0;
+  const lean = share >= 0.6 ? "早めに押す傾向" : share <= 0.4 ? "遅めに押す傾向" : "ほぼ均等";
+  box.replaceChildren(
+    el("div", { class: "row" }, el("h2", { text: isLatest ? "直前の結果" : "選んだ曲の結果" }), el("span", { class: "muted", text: `${p.day} ${p.clock}` })),
+    playName(p), el("div", { class: "chips" }, el("span", { class: "chip", text: `${p.gauge}ゲージ` }), ...p.options.map(o => el("span", { class: "chip", text: o }))),
+    ...[f.chips].filter(Boolean), f.stats,
+    el("dl", { class: "judges sect" }, ...[["PGREAT", p.judges.pgreat], ["GREAT", p.judges.great], ["GOOD", p.judges.good], ["BAD", p.judges.bad],
+      ["見逃しPOOR", p.judges.poor], ["空POOR", p.judges.empty_poor], ["最大コンボ", p.max_combo], ["叩いた数", p.hit]]
+      .map(([k, v]) => el("div", {}, el("dt", { text: k }), el("dd", { text: num(v) })))));
+  if (all) box.append(el("div", {},
+    el("div", { class: "row" }, el("span", { class: "key", style: "--c:var(--blue)", text: `FAST ${num(p.fast)}` }), el("strong", { text: lean }),
+      el("span", { class: "key", style: "--c:var(--orange)", text: `SLOW ${num(p.slow)}` })),
+    el("div", { class: "fs", "aria-hidden": "true" }, el("i", { class: "f", style: `flex:${p.fast}` }), el("i", { class: "s", style: `flex:${p.slow}` })),
+    mutedText("GREAT・GOOD・BADのうち、早かった数と遅かった数")));
+  const radar = playedRadar(p.id);
+  if (radar) box.append(radar);
+  if (!isLatest) box.append(el("div", { class: "btns" }, button("直前の結果に戻る", () => { picked = null; draw(); })));
+}
+
+// ---- レーダー ----
+const AXIS_ABOUT = { "NOTES": "ノーツの多さ", "CHORD": "同時押しの多さ", "PEAK": "いちばん混む所の濃さ", "CHARGE": "ロングノーツの多さ", "SCRATCH": "皿の多さ", "SOF-LAN": "速さの変化" };
+let radarData = null, radarText = "", axisShown = null;
+// 曲のレーダーと、どの項目がいちばん高い譜面か
+function songRadar(values) {
+  return el("div", { class: "radarbox" }, radarChart({ name: "この曲", values }, null, { w: 300, h: 214, r: 82, digits: 0 }), el("strong", { text: chartKind(values) }));
+}
+const myRadar = r => el("div", { class: "radarbox" }, radarChart({ name: "あなた", values: r.mine, mine: true }, null, { w: 300, h: 214, r: 82, digits: 1 }));
+// 「今日」に出す、あなたのレーダー
+function drawMe() {
+  const box = $("me"), r = radarData;
+  box.hidden = !r;
+  if (!r) return;
+  const up = r.axes.filter(a => a.week >= 0.05 && a.week !== a.value).sort((a, b) => b.week - a.week).slice(0, 3);
+  box.replaceChildren(el("h2", { text: "あなたのレーダー" }), myRadar(r),
+    ...(up.length ? [el("div", { class: "chips" }, mutedText("この1週間"), ...up.map(a => el("span", { class: "chip up", text: `${a.name} +${a.week.toFixed(1)}` })))] : []),
+    el("div", { class: "btns" }, button("伸ばせそうな曲を見る", () => go("grow"))));
+}
+async function pullRadar() {
+  let text;
+  try {
+    const res = await fetch("/api/radar", { cache: "no-store" });
+    if (!res.ok) return;
+    text = await res.text();
+  } catch (e) { return; }
+  if (text === radarText) return;
+  radarText = text; radarData = JSON.parse(text);
+  drawMe();
+  drawShape();
+  drawNext(data.next);
+}
+function drawShape() {
+  const box = $("shape"), r = radarData;
+  box.hidden = !r;
+  if (!r) return;
+  const head = el("h2", { text: "あなたのレーダー" }), low = r.axes.reduce((a, x) => x.value < a.value ? x : a);
+  const at = r.axes.find(a => a.name === axisShown) || low;
+  const left = r.waiting ? `遊んだ曲を、あと${num(r.waiting)}曲測っています。${r.paused ? "BMZが前に出ている間は止めています。" : "終わると数字が増えます。"}` : !r.done ? `伸ばせる曲を探すため、持っている曲を測っています（${num(r.measured)} / ${num(r.charts)}曲）。` : "";
+  const moved = r.axes.some(a => a.week !== a.value);
+  const axes = el("ul", { class: "axes" }, ...r.axes.map(a => {
+    const b = el("button", { type: "button", "aria-pressed": String(a === at) }, el("strong", { text: a.name }), el("span", { class: "muted", text: AXIS_ABOUT[a.name] }), el("b", { text: a.value.toFixed(1) }),
+      moved && a.week > 0 ? el("span", { class: "up good", text: `▲${a.week.toFixed(1)}` }) : el("span", { class: "muted", text: moved ? "—" : "" }));
+    b.onclick = () => { axisShown = a.name; drawShape(); const again = $("shape").querySelector("[aria-pressed=true]"); if (again) again.focus(); };
+    return el("li", {}, b);
+  }));
+  const row = (s, about, value) => el("li", {}, el("div", { class: "got" }, el("span", { text: s.title || "（いまは持っていない曲）" }), el("b", { text: value })), mutedText([(s.levels || []).slice(0, 2).join(" "), about].filter(Boolean).join("　")));
+  const grow = at.grow.map(s => row(s, `EASYゲージでクリアの見込み 約${s.chance}%`, `譜面 ${s.value.toFixed(1)}`));
+  const best = at.best.map(s => row(s, `譜面 ${s.value.toFixed(1)} × スコア ${s.rate.toFixed(1)}%`, s.got.toFixed(1)));
+  box.replaceChildren(el("div", { class: "row" }, head, el("span", { class: "muted", text: moved ? "▲は、この1週間で伸びた分" : "" })),
+    ...(left ? [mutedText(left)] : []),
+    el("div", { class: "shape" }, myRadar(r), axes),
+    el("div", { class: "half tab" },
+      el("div", { class: "sect" }, el("h3", { text: `${at.name} を伸ばせそうな曲` }), grow.length ? el("ul", { class: "plain" }, ...grow) : mutedText(r.done ? "いま見つかる中にはありません。もっとスコアを取ると伸びます。" : "準備ができると出ます。")),
+      el("div", { class: "sect" }, el("h3", { text: `${at.name} に数えている曲` }), best.length ? el("ul", { class: "plain" }, ...best.slice(0, 5)) : mutedText("まだありません。この項目のある曲をクリアすると増えます。"),
+        best.length > 5 ? el("details", {}, el("summary", { text: `残りの${best.length - 5}曲を見る` }), el("ul", { class: "plain" }, ...best.slice(5))) : null)),
+    mutedText("項目ごとに、クリアした曲の「譜面の値 × スコアの割合」が高い10曲の平均です。100は、難易度表の曲の中でも上位1割ほどの多さ。項目の名前はbeatmania IIDXと同じですが、計算はこのツール独自なので、本家の数字とは比べられません。"));
+}
+// 結果に添える、その曲のレーダーと、伸びた項目
+function playedRadar(id) {
+  const r = analyses.get(id), x = r && r.radar;
+  if (!x) return null;
+  return el("div", { class: "sect" }, el("h3", { text: "この曲のレーダー" }), songRadar(x.song),
+    x.up.length ? el("div", { class: "chips" }, ...x.up.map(u => el("span", { class: "chip up", text: `▲ ${u.axis} ${u.from.toFixed(1)} → ${u.to.toFixed(1)}` }))) : mutedText("あなたのレーダーが伸びた項目はありません。"));
+}
+// BMZ が選んでいる曲を知らせる設定。OFF のままでは、選曲のレーダーを出せない
+function drawHelper() {
+  const box = $("helper"), h = data.helper, off = $("form").elements.overlay_radar.value === "off";
+  box.hidden = off || (h.heard && h.enabled !== false && !h.busy);
+  const text = h.busy ? "ほかのソフト（oraja_helperなど）がBMZからの知らせを受け取っているため、選曲のレーダーを出せません。そのソフトを終わらせると出るようになります。"
+    : h.enabled ? "BMZの準備はできています。選曲で曲を1秒選ぶと、レーダーが出ます。" : "選曲のレーダーを出すには、BMZの設定を1つONにしてください。";
+  box.replaceChildren(el("div", { text }), ...(h.busy || h.enabled ? [] : [el("ol", { class: "steps" },
+    el("li", { text: "BMZでF1キーを押し、「設定」→「連携・録画」を開く" }), el("li", { text: "「oraja_helper 連携」にチェックを入れて保存する" })), mutedText("BMZが、選んだ曲の情報をこのPCの中だけに知らせる設定です。インターネットには送られません。")]));
+}
+
+// ---- 1曲ごとの分析 ----
+// 力みの目安: 過去のプレイの約9割は、前半と後半の差がこの範囲に収まる
+const TENSION_MS = 8;
+const analyses = new Map();
+const mmss = s => { const t = Math.floor(s); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
+const pct = (a, b) => b ? (a * 100 / b).toFixed(1) + "%" : "—";
+const svg = (tag, props, text) => {
+  const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(props)) e.setAttribute(k, v);
+  if (text !== undefined) e.textContent = text;
+  return e;
+};
+
+async function loadAnalysis(id, tries = 0) {
+  if (analyses.has(id) && !tries) return;
+  if (!tries) analyses.set(id, null);
+  try {
+    const r = await (await fetch("/api/analysis?id=" + id, { cache: "no-store" })).json();
+    // リプレイは記録より少し遅れて書かれることがある
+    if (r.retry && tries < 20) { setTimeout(() => loadAnalysis(id, tries + 1), 3000); return; }
+    analyses.set(id, r);
+  } catch (e) { analyses.delete(id); return; }
+  drawAnalysis(shownId);
+}
+
+function plot(a) {
+  const W = 640, H = 130, L = 4, top = 16, mid = 70, low = 128, n = a.bins.length, w = (W - L * 2) / n;
+  const maxN = Math.max(1, ...a.bins.map(b => b.notes)), maxM = Math.max(1, ...a.bins.map(b => b.misses));
+  const s = svg("svg", { class: "plot", viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none", role: "img", tabindex: 0,
+    "aria-label": "曲の時間ごとのノーツ数とミス数。左右キーで1本ずつ読めます。" });
+  const X = t => L + t / a.bin_seconds * w;
+  for (const p of a.spots) {
+    const x0 = X(Math.floor(p.from / a.bin_seconds) * a.bin_seconds), x1 = X((Math.floor(p.to / a.bin_seconds) + 1) * a.bin_seconds);
+    s.append(svg("rect", { class: "band", x: x0, y: 0, width: x1 - x0, height: low }));
+  }
+  const gap = Math.min(2, w * 0.2);
+  a.bins.forEach((b, i) => {
+    const x = L + i * w + gap / 2, bw = w - gap, hn = (mid - top) * b.notes / maxN, hm = (low - mid - 8) * b.misses / maxM;
+    if (hn) s.append(svg("rect", { class: "n", x, y: mid - hn, width: bw, height: hn }));
+    if (hm) s.append(svg("rect", { class: "m", x, y: low - hm, width: bw, height: hm }));
+  });
+  for (const y of [mid, low]) s.append(svg("line", { class: "base", x1: L, x2: W - L, y1: y, y2: y, "vector-effect": "non-scaling-stroke" }));
+  const cur = svg("rect", { class: "cur", y: 1, width: w, height: low - 1, visibility: "hidden", "vector-effect": "non-scaling-stroke" });
+  s.append(cur);
+  // 文字は横に伸び縮みしないよう、図の外に置く
+  const read = el("div", { class: "muted", "aria-live": "polite" });
+  const idle = `上: ノーツの多さ（灰色）　下: ミスの数（赤）　1本 ${a.bin_seconds}秒　青い帯が、ミスの集中した場所`;
+  read.textContent = idle;
+  let at = -1;
+  const show = i => {
+    at = i;
+    if (i < 0) { cur.setAttribute("visibility", "hidden"); read.textContent = idle; return; }
+    const b = a.bins[i];
+    cur.setAttribute("x", L + i * w); cur.setAttribute("visibility", "visible");
+    read.textContent = `${mmss(i * a.bin_seconds)}〜${mmss((i + 1) * a.bin_seconds)}　ノーツ ${b.notes}　ミス ${b.misses}`;
+  };
+  s.onpointermove = s.onpointerdown = e => {
+    const r = s.getBoundingClientRect(), i = Math.floor(((e.clientX - r.left) / r.width * W - L) / w);
+    show(Math.max(0, Math.min(n - 1, i)));
+  };
+  s.onpointerleave = e => { if (e.pointerType === "mouse") show(-1); };
+  s.onblur = () => show(-1);
+  s.onkeydown = e => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (step) { e.preventDefault(); show(Math.max(0, Math.min(n - 1, at + step))); }
+  };
+  const axis = el("div", { class: "row muted", "aria-hidden": "true" }, ...[0, .25, .5, .75, 1].map(k => el("span", { text: mmss(a.length * k) })));
+  return el("div", {}, s, axis, read);
+}
+
+// 鍵盤の絵。ミスの割合が高い鍵盤ほど赤い。7鍵の譜面でないときは出さない
+function board(keys) {
+  const by = Object.fromEntries(keys.map(k => [k.name, k])), names = ["皿", "1鍵", "2鍵", "3鍵", "4鍵", "5鍵", "6鍵", "7鍵"];
+  if (keys.length !== 8 || names.some(n => !by[n])) return null;
+  const rate = k => k.notes ? (k.bad + k.poor) / k.notes : 0, top = Math.max(0.03, ...keys.map(rate));
+  const cell = (n, more) => el("div", { ...more, style: `${more.style || ""};--h:${Math.round(rate(by[n]) / top * 52)}%` }, n, el("b", { text: by[n].notes ? pct(by[n].bad + by[n].poor, by[n].notes) : "—" }));
+  return el("div", { class: "board", role: "img", "aria-label": "鍵盤ごとのミスの割合: " + names.map(n => `${n} ${pct(by[n].bad + by[n].poor, by[n].notes)}`).join("、") },
+    cell("皿", { class: "dish" }), el("section", { class: "keys" }, ...[1, 2, 3, 4, 5, 6, 7].map(i => cell(`${i}鍵`, { style: `--c:${i};--r:${i % 2 ? 2 : 1}` }))));
+}
+
+function drawAnalysis(id) {
+  const box = $("analysis"), r = analyses.get(id), was = $("keytable");
+  if (data.report) {
+    drawLast(data.report.latest);
+    const p = data.report.plays.find(x => x.id === id) || data.report.latest;
+    if (p && p.id === id) drawResult(p, p.id === (data.report.latest || {}).id);
+  }
+  box.hidden = id === null;
+  const head = el("h2", { text: "この曲の分析" });
+  if (!r) return box.replaceChildren(head, el("div", { class: "muted", text: "リプレイを調べています…" }));
+  if (r.error) return box.replaceChildren(head, el("div", { class: "muted", text: r.error }));
+  const a = r.analysis, all = a.misses + a.empty_poors;
+  if (!a.notes) return box.replaceChildren(head, el("div", { class: "muted", text: "叩いたノーツがないので、分析はありません。" }));
+  const kids = [el("div", { class: "row" }, head, el("span", { class: "muted", text: `ミス ${num(all)}（BAD・見逃し ${num(a.misses)}、空POOR ${num(a.empty_poors)}）` }))];
+  if (r.differ) kids.push(el("div", { class: "muted", text: `リプレイから出し直した判定は、BMZの記録と${r.differ}個ちがいます。` }));
+
+  const spots = a.spots.map((p, i) => el("li", {}, el("span", { class: "no", text: i + 1 }),
+    el("span", {}, el("strong", { text: `${mmss(p.from)}〜${mmss(Math.max(p.to, p.from + 1))}` }), `　ミス${p.misses}回（ノーツ${p.notes}）`),
+    el("span", { class: "muted", text: [p.kinds.length ? `目立つ形: ${p.kinds.join("・")}` : "目立つ形はなし", p.keys.length ? `多い鍵盤: ${p.keys.join("・")}` : ""].filter(Boolean).join("　") })));
+  kids.push(el("div", { class: "sect" }, el("h3", { text: "ミスが集中した場所" }),
+    spots.length ? el("ol", { class: "spots" }, ...spots) : el("div", { class: "muted", text: all < 3 ? "ミスが少ないので、集中した場所はありません。" : "特に集中した場所はなく、全体に散らばっています。" }),
+    plot(a)));
+
+  const base = a.misses / a.notes;
+  const kinds = a.kinds.filter(k => k.notes >= 10).sort((x, y) => y.misses / y.notes - x.misses / x.notes);
+  const maxRate = Math.max(...kinds.map(k => k.misses / k.notes), 1e-9);
+  if (kinds.length) kids.push(el("div", { class: "sect" }, el("h3", { text: "譜面の種類別のミス" }),
+    el("table", { class: "tight" },
+      el("thead", {}, el("tr", {}, el("th", { scope: "col", text: "種類" }), el("th", { scope: "col", text: "ミス / ノーツ" }), el("th", { scope: "col", text: "ミスの割合" }))),
+      el("tbody", {}, ...kinds.map(k => el("tr", {}, el("th", { scope: "row", text: k.name }), el("td", { text: `${num(k.misses)} / ${num(k.notes)}` }),
+        el("td", {}, el("div", { class: "rate" }, el("span", {}, k.misses ? el("i", { style: `width:${k.misses / k.notes / maxRate * 100}%` }) : ""), el("span", { text: pct(k.misses, k.notes) }))))))),
+    el("div", { class: "muted", text: `曲全体では ${pct(a.misses, a.notes)}。BADと見逃しの数で、1つのノーツが2つ以上の種類に入ることもあります。10ノーツ未満の種類は省いています。` })));
+
+  // 絵が出せない譜面では、表を開いておく
+  const keyTable = (...kids) => { const d = el("details", { id: "keytable" }, el("summary", { text: "空POOR・FAST/SLOW・離しの遅れも見る" }), ...kids); d.open = was ? was.open : !board(a.keys); return d; };
+  const bad = k => k.bad + k.poor >= 3 && (k.bad + k.poor) / k.notes >= base * 1.5;
+  kids.push(el("div", { class: "sect" }, el("h3", { text: "鍵盤ごとのミスの割合" }), board(a.keys), keyTable(el("div", { class: "scroll" },
+    el("table", { class: "tight" },
+      el("thead", {}, el("tr", {}, ...["鍵盤", "BAD・見逃し", "空POOR", "FAST / SLOW", "離しの遅れ"].map(t => el("th", { scope: "col", text: t })))),
+      el("tbody", {}, ...a.keys.map(k => {
+        const m = num(k.bad + k.poor);
+        return el("tr", {}, el("th", { scope: "row", text: k.name }),
+          el("td", {}, k.notes && bad(k) ? el("b", { text: m }) : m, el("small", { text: pct(k.bad + k.poor, k.notes) })), el("td", { text: num(k.empty_poor) }),
+          el("td", {}, `${num(k.fast)} / ${num(k.slow)}`, el("small", { text: k.offset_ms === null ? "—" : `平均 ${signed(Math.round(k.offset_ms))}ms` })),
+          el("td", {}, k.release_ms === null ? "—" : `${num(k.release_ms)}ms`));
+      })))),
+    el("div", { class: "muted", text: "赤い数字は、曲全体の1.5倍以上ミスしている鍵盤。平均は押したタイミングのずれで、＋が遅め、−が早め。1ms（ミリ秒）は1000分の1秒です。" }))));
+
+  const t = a.tension, d = t ? Math.round(t.second_ms) - Math.round(t.first_ms) : 0;
+  const talk = !t ? "" : d > TENSION_MS ? "後半のほうが離すのが遅く、力みが出た可能性があります。" : d < -TENSION_MS ? "後半のほうが早く離せています。力みの様子は見られません。" : "前半と後半でほとんど変わりません。力みの様子は見られません。";
+  kids.push(el("div", { class: "sect" }, el("div", { class: "row" }, el("h3", { text: "離しの遅れと力み" }), el("span", { class: "guess", text: "力みは推定" })),
+    a.release_ms === null ? el("div", { class: "muted", text: "ふつうのノーツが少ないため、測れませんでした。" })
+      : el("div", {}, `押してから離すまで: ふだん `, el("strong", { text: `${num(a.release_ms)}ms` }), "（中央の値）"),
+    t ? el("div", {}, "前半 ", el("strong", { text: `${num(t.first_ms)}ms` }), " → 後半 ", el("strong", { text: `${num(t.second_ms)}ms` }), `（差 ${signed(d)}ms）　${talk}`)
+      : el("div", { class: "muted", text: "叩いたノーツが少ないため、力みは推定できません。" }),
+    el("div", { class: "muted", text: `混み具合が同じくらいの場所どうしで、前半と後半を比べています。あなたの過去のプレイでは、差の約9割が±${TENSION_MS}ms以内でした。それを超えたときだけ「可能性あり」とします。皿とロングノーツは含みません。` })));
+  box.replaceChildren(...kids);
+}
+
+
+// ---- 次の1曲 ----
+const CLASSES = { hard: "得意", rush: "特攻", peak: "特攻（上級）", weak: "苦手", fit: "適正", easy: "余裕" };
+const SHELF = [["weak", "苦手を伸ばす", "苦手な形が多く、いまの実力でも最後まで叩ける曲です。"],
+  ["hard", "得意を伸ばす", "苦手な形が少なく、EASYがぎりぎり付かない曲です。クリアを取りにいってください。"],
+  ["fit", "適正で叩く", "いまの実力に合う難しさの曲です。スコアが十分に伸びた曲は出ません。"],
+  ["rush", "特攻", "いまの実力では届かない、高難易度の曲です。クリアは気にせず、最後まで叩いて速さに慣れるために使います。"],
+  ["peak", "特攻（上級）", "「特攻」よりさらに上の曲です。"]];
+const shelfAbout = (c, n) => c === "weak" && n.weak.length ? `あなたの苦手: ${n.weak.map(w => w.name).join("・")}。` : c === "hard" && n.strong.length ? `あなたの得意: ${n.strong.join("・")}。` : "";
+let nextSha = null;
+const songName = s => [s.title, s.subtitle].filter(Boolean).join(" ");
+const goalText = s => [s.goal_lamp, `BP ${num(s.goal_bp)}以下`, s.goal_ex ? `スコア ${num(s.goal_ex)}以上` : ""].filter(Boolean).join("・");
+
+const kind = c => el("span", { class: "kind k-" + c, text: CLASSES[c] });
+
+async function pick(body, note) {
+  try { await post("/api/pick", body); nextSha = null; await pull(); }
+  catch (e) { note.textContent = "変更できませんでした: " + e.message; }
+}
+
+function drawNext(n) {
+  const box = $("next"); box.hidden = !n;
+  if (!n) return;
+  const head = el("h2", { text: "次の1曲" }), muted = mutedText;
+  if (n.state === "error") return box.replaceChildren(head, muted("おすすめを出せません。" + n.message));
+  if (n.state === "few") return box.replaceChildren(head, muted(`あなたの実力を見積もるための記録が足りません（${n.have} / ${n.need}曲）。150ノーツ以上叩いた曲が${n.need}曲になると、おすすめが出ます。`));
+  if (n.state === "preparing") return box.replaceChildren(head,
+    el("div", { text: n.charts ? `おすすめを準備しています… ${n.percent}%` : "おすすめを準備しています…" }),
+    el("div", { class: "meter", role: "progressbar", "aria-label": "準備の進み", "aria-valuenow": n.percent, "aria-valuemin": 0, "aria-valuemax": 100 }, el("i", { style: `width:${n.percent}%` })),
+    muted(n.paused ? "BMZが前に出ている間は止めています。このウィンドウを前に出すと再開します。" : "持っている曲の譜面を調べています。時間がかかるのは初回だけです。"));
+  if (!n.queue.length) return box.replaceChildren(head, muted("条件に合う曲がありません。設定の「おすすめの曲」の条件をゆるめてみてください。"));
+  const s = n.queue.find(x => x.sha === nextSha) || n.queue[0], note = el("span", { class: "muted", role: "status" });
+  const reason = s.reasons.map(r => `${r.name} ${r.share}%`).join("、");
+  const usual = `（ふだんの${s.usual_gauge}ゲージなら、クリアの見込み約${s.usual_chance}%）`;
+  const why = s.class === "weak" ? `苦手な形が多い譜面です（${reason}）。` : s.class === "fit" ? `いまの実力に近い難しさです${usual}。` : `落ち着いて叩ける曲です${usual}。`;
+  const buttons = el("div", { class: "btns" });
+  if (navigator.clipboard) buttons.append(button("曲名をコピー", async () => { try { await navigator.clipboard.writeText(s.title); note.textContent = "コピーしました。BMZの検索に貼り付けられます"; } catch (e) { note.textContent = "コピーできませんでした"; } }, true));
+  if (data.local) buttons.append(button("別の曲にする", () => pick({ skip: s.sha }, note)));
+  buttons.append(button(`用意した${n.queue.length}曲を見る`, () => { folder = "queue"; drawSongs(data.next); go("songs"); }), note);
+  box.replaceChildren(
+    el("div", { class: "row" }, head, kind(s.class)),
+    el("div", {}, el("div", { class: "title", text: songName(s) }), muted(s.artist)),
+    el("div", { class: "chips" }, ...s.levels.map(l => el("span", { class: "chip", text: l })), el("span", { class: "chip", text: `${num(s.notes)}ノーツ` }), s.seconds ? el("span", { class: "chip", text: mmss(s.seconds) }) : null),
+    el("div", { class: "goal" }, el("dl", { class: "stats" },
+      s.goal_lamp ? stat("目標のランプ", el("div", { class: "w" }, lamp(s.goal_lamp))) : null, stat("目標のBP", fig(num(s.goal_bp), "以下")), s.goal_ex ? stat("目標のスコア", fig(num(s.goal_ex), "以上")) : null),
+      muted(`${s.gauge}ゲージでクリアできる見込み 約${s.chance}%`)),
+    ...(s.radar ? [songRadar(s.radar)] : []),
+    el("dl", { class: "facts" },
+      el("dt", { text: "おすすめ設定" }), el("dd", {}, `${s.arrange}・${s.gauge}ゲージ`, s.arrange_why ? muted(s.arrange_why) : null,
+        s.assist_note ? muted("CONSTANT と BPM GUIDE は OFF に。この曲は速度が変わるので、ON だと LIGHT ASSIST EASY までしか付きません。") : null),
+      el("dt", { text: "選んだ理由" }), el("dd", { text: why }),
+      el("dt", { text: "これまで" }), el("dd", { text: s.best_lamp || s.plays ? [s.best_lamp, s.best_bp !== null ? `BP ${num(s.best_bp)}` : "", `${s.plays}回プレイ`].filter(Boolean).join("・") : "はじめての曲" })),
+    buttons,
+    ...(n.weak.length ? [el("div", { class: "sect" }, el("h3", { text: "いまの苦手" }),
+      el("div", { class: "chips" }, ...n.weak.map(w => el("span", { class: "chip", text: `${w.name} ${w.times.toFixed(1)}倍` }))),
+      n.strong.length ? el("div", { class: "muted", text: "得意な形: " + n.strong.join("・") }) : null,
+      muted(`混み具合が同じくらいの所と比べた、ミスのしやすさです。最近のプレイ${num(n.samples)}回から計算しました（新しいプレイほど重く見ます）。`))] : []));
+}
+
+// ---- 今日のメニュー ----
+function drawMenu(n) {
+  const box = $("menu"), x = n && n.state === "ready" && n.extras;
+  box.hidden = !x || !x.minutes;
+  if (box.hidden) return;
+  const all = x.stages.reduce((a, s) => a + s.songs.length, 0), left = x.stages.reduce((a, s) => a + s.minutes, 0), now = x.stages.findIndex(s => s.songs.length);
+  box.replaceChildren(el("div", { class: "row" }, el("h2", { text: "今日のメニュー" }), el("span", { class: "muted", text: `残り${all}曲・約${num(left)}分` })),
+    el("ol", { class: "stages" }, ...x.stages.map((s, i) => {
+      const b = el("button", { type: "button", class: i === now ? "on" : "" }, el("span", { class: "no", text: i + 1 }), el("b", { text: SHELF[i][1] }),
+        el("span", { class: "muted", text: !s.songs.length ? "終わりました" : i === now ? "いまはここ" : `約${num(s.minutes)}分` }), el("span", { class: s.songs.length ? "n" : "n good", text: s.songs.length ? `${s.songs.length}曲` : "✓" }));
+      b.onclick = () => { folder = "menu" + i; drawSongs(data.next); go("songs"); };
+      return el("li", {}, b);
+    })), mutedText("BMZの「地力ノートのおすすめ」の「今日①②③」を、①から順に遊んでください。どれも、やさしい曲から並んでいます。全部終わると、次のメニューができます。"));
+}
+
+// ---- 曲の一覧と、BMZ の選曲画面に出すフォルダ ----
+function songRow(s, chance) {
+  const has = s.best_lamp || s.plays, before = has ? [s.best_lamp, s.best_bp !== null && s.best_bp !== undefined ? `BP ${num(s.best_bp)}` : ""].filter(Boolean).join("・") : "はじめて";
+  return [el("i", { class: "lampbar " + lampClass(s.best_lamp) }),
+    el("span", {}, el("b", { text: songName(s) }), el("div", { class: "muted" }, kind(s.class), `${s.levels.slice(0, 3).join(" ")}　${num(s.notes)}ノーツ　${before}`)),
+    el("span", { class: "aim" }, el("div", { text: goalText(s) }), chance ? mutedText(`${s.gauge}の見込み${s.chance}%`) : null)];
+}
+function drawSongs(n) {
+  const list = $("folders"), box = $("shelf"), ready = n && n.state === "ready" && n.shelf.length;
+  list.hidden = !ready; box.hidden = !n;
+  if (!n) return;
+  if (!ready) return box.replaceChildren(el("h2", { text: "曲" }), mutedText("おすすめの準備ができると、ここに曲が出ます。進み具合は「今日」に出ています。"));
+  const x = n.extras, again = "前に遊んだ曲のうち、いまの実力ならランプが上がりそうな曲です。上ほど見込みがあります。";
+  const all = [...x.stages.map((s, i) => ({ id: "menu" + i, name: s.name, songs: s.songs, about: SHELF[i][2] + shelfAbout(SHELF[i][0], n), redo: ["メニューを作り直す", "menu"] })),
+    { id: "queue", name: "次の10曲", songs: n.queue, about: "苦手5・適正3・余裕2の割合です。選ぶと「今日」にくわしく出ます。", redo: ["10曲を選び直す", true] },
+    { id: "again", name: "更新ねらい", songs: x.again, about: again },
+    ...SHELF.map(([c, name, about]) => ({ id: c, cls: c, name, songs: n.shelf.filter(s => s.class === c), about: about + shelfAbout(c, n), redo: ["「今日①②③」以外の全部を選び直す", "all"] }))].filter(f => f.songs.length);
+  const at = all.find(f => f.id === folder) || all[0], note = el("span", { class: "muted", role: "status" });
+  store.set("folder", at.id);
+  const url = location.origin + "/bmz/jiriki.json", listed = n.registered === url;
+  list.replaceChildren(el("div", { class: "row" }, el("h2", { text: "BMZのフォルダ" }), el("span", { class: "muted", text: `${all.reduce((a, f) => a + f.songs.length, 0)}曲` })),
+    el("div", { class: "folders" }, ...all.map(f => {
+      const b = el("button", { type: "button", class: f.cls ? "k-" + f.cls : "", "aria-current": String(f === at) }, el("span", { text: f.name }), el("b", { text: f.songs.length }));
+      b.onclick = () => { folder = f.id; drawSongs(data.next); if (box.getBoundingClientRect().top < 0) box.scrollIntoView(); };
+      return b;
+    })), ...(data.local && listed ? [mutedText("BMZに登録済みです。BMZを開くたびに、最新の曲になります。遊んでいる途中で新しくするときは、選曲画面の「地力ノートのおすすめ」でE4ボタンかF5キーを押します。"), padHelp()] : []));
+  const kids = [];
+  if (data.local && !listed) kids.push(el("div", { class: "goal" }, el("div", { text: n.registered ? "BMZに登録した場所と、いまの場所が違います。このツールを開き直しても変わらないときは、下の場所を登録し直してください。" : "BMZに1回だけ登録すると、選曲画面にこの曲のフォルダが出ます。" }),
+    el("ol", { class: "steps" }, el("li", { text: "下の場所をコピーする" }), el("li", { text: "BMZでF1キーを押し、「設定」→「難易度表」のURLの欄に貼り付けて、「追加」を押す" })),
+    el("div", { class: "btns" }, el("code", { text: url }), button("場所をコピー", async () => { try { await navigator.clipboard.writeText(url); note.textContent = "コピーしました"; } catch (e) { note.textContent = "コピーできませんでした。文字を選んでコピーしてください"; } }))));
+  kids.push(el("div", { class: "row" }, el("h2", { text: at.name }), el("span", { class: "muted", text: `${at.songs.length}曲・${num(at.songs.reduce((a, s) => a + s.notes, 0))}ノーツ` })), mutedText(at.about),
+    el("ul", { class: "songs" }, ...at.songs.map(s => {
+      const row = songRow(s, at.id !== "rush" && at.id !== "peak");
+      if (at.id !== "queue") return el("li", { class: "song" }, ...row);
+      const b = el("button", { type: "button", class: "song" }, ...row);
+      b.onclick = () => { nextSha = s.sha; drawNext(data.next); go("today"); };
+      return el("li", {}, b);
+    })));
+  kids.push(el("div", { class: "btns" }, data.local && at.redo ? button(at.redo[0], () => pick({ shuffle: at.redo[1] }, note)) : null, note));
+  if (at.cls) kids.push(mutedText("うまくなると、合わなくなった曲から自動で入れ替わります。遊ばなかった曲も3日で入れ替わります。"));
+  box.replaceChildren(...kids);
+}
+
+// ---- 地力の上げ方 ----
+let growthData = null;
+async function pullGrowth() {
+  try {
+    const res = await fetch("/api/growth", { cache: "no-store" });
+    growthData = res.ok ? await res.json() : null;
+  } catch (e) { return; }
+  drawGrowth();
+}
+function drawGrowth() {
+  const box = $("growth"), g = growthData, was = $("thinking");
+  box.hidden = !g;
+  if (!g) return;
+  const muted = text => el("div", { class: "muted", text });
+  const kids = [el("h2", { text: "地力の上げ方" })];
+  const p = g.progress;
+  if (p) kids.push(el("div", {}, el("div", { class: "sub", text: !p.sure ? "1週間前と、はっきりした差はありません" : p.percent < 0 ? `1週間以上前より、ミスとスコアの取りこぼしが${-p.percent}%減りました` : `1週間以上前より、ミスとスコアの取りこぼしが${p.percent}%増えています` }),
+    muted("同じ難しさの曲どうしで、直近40回のプレイと、1週間以上前のプレイを比べた見積もりです。")));
+  else kids.push(muted("1週間以上前の記録が30回分たまると、伸びを比べられます。"));
+  kids.push(el("div", { class: "sect" }, el("h3", { text: "今日の配分（この順番で）" }),
+    el("ol", { class: "plan" }, ...g.menu.map(m => el("li", {}, kind(m.class), muted(m.aim),
+      el("span", { class: m.done >= m.songs ? "n full" : "n", text: `${m.done} / ${m.songs}曲${m.done >= m.songs ? " ✓" : ""}` }), el("div", { class: "meter", "aria-hidden": "true" }, el("i", { style: `width:${Math.min(100, m.done * 100 / Math.max(1, m.songs))}%` }))))),
+    muted(`1日の目標 ${num(data.report ? data.report.today.goal : 0)}ノーツに届く曲数です。遊んだ曲は、いまの実力で見た難しさで数えます。「余裕」と「特攻」は数えません。`)));
+  if (g.tips.length) kids.push(el("div", { class: "sect" }, el("h3", { text: `記録から分かったこと（直近${g.recent}回）` }),
+    el("div", { class: "tips" }, ...g.tips.map(t => el("div", {}, el("h4", { text: t.title }), muted(t.fact), el("p", { text: t.do }))))));
+  else kids.push(muted(`記録が${g.needed}回分たまると、あなたに合わせた助言が出ます。`));
+  const more = el("details", { id: "thinking" }, el("summary", { text: "考え方" }), el("div", { class: "tips" }, ...[
+    ["地力とは、初めて見る譜面を押せる力", "同じ曲を覚えて押せるようになるのとは別の力です。いろいろな曲を初見に近い状態で叩いた量が土台になります。"],
+    ["3つを混ぜる", "苦手な形に慣れる（苦手）、得意な形でもう一段上に届かせる（得意）、押せる難しさを正確に叩く（適正）。どれか1つだけだと伸びが止まります。物足りない日は「特攻」で速さに慣れてください。"],
+    ["難しい曲は元気なうちに", "疲れてから難しい曲に行くと、力んだ押し方が癖になります。後半は押せる曲で量を稼ぎます。"],
+    ["ランプよりBPとスコア", "ランプは急に変わりますが、BPとスコアは少しずつ動きます。1曲ごとに一喜一憂せず、1〜2週間の単位で見てください。"],
+    ["うまくなったら難しくする", "押せるようになった曲を叩き続けても伸びません。このツールは、ミスとスコアから実力を見積もり直して、フォルダの曲を自動で難しくします。"],
+    ["休むのも練習のうち", "手や腕が痛いときは、10万ノーツに届かなくてもやめてください。"]].map(([h, t]) => el("div", {}, el("h4", { text: h }), el("p", { text: t })))));
+  more.open = !!(was && was.open);
+  box.replaceChildren(...kids, more);
+}
+
+// ---- 1日のまとめ ----
+let dayData = null, dayWanted = null, dayAsked = 0, briefText = null;
+
+async function pullDay() {
+  const turn = ++dayAsked;
+  try {
+    const res = await fetch("/api/day" + (dayWanted ? "?d=" + dayWanted : ""), { cache: "no-store" });
+    if (!res.ok) return;
+    const got = await res.json();
+    // 続けて日を切り替えたとき、古い返事で上書きしない
+    if (turn !== dayAsked) return;
+    if (!dayData || dayData.day !== got.day) briefText = null;
+    dayData = got;
+  } catch (e) { return; }
+  drawDay();
+}
+let dayChosenOn = "";
+const showDay = d => { dayWanted = d; dayChosenOn = data.report.today.label; pullDay(); };
+
+// 絵の高さは見ている14日の中の最大に合わせる。目標には遠い日が多いので、目標は数字で見せる
+function dayBars(d) {
+  const top = Math.max(1, ...d.days.map(x => x.notes)), read = el("div", { class: "muted", "aria-live": "polite" });
+  const best = d.days.find(x => x.notes === top), idle = best ? `この14日でいちばん多い日: ${best.label} ${num(top)}ノーツ` : "この14日は記録がありません。";
+  read.textContent = idle;
+  const bars = d.days.map(x => {
+    const b = el("button", { type: "button", "aria-pressed": String(x.day === d.day), "aria-label": `${x.label} ${num(x.notes)}ノーツ` },
+      x.notes ? el("i", { style: `height:${Math.max(2, x.notes / top * 110)}px` }) : "");
+    b.onclick = () => showDay(x.day);
+    b.onpointerenter = b.onfocus = () => read.textContent = `${x.label}　${num(x.notes)}ノーツ`;
+    b.onpointerleave = b.onblur = () => read.textContent = idle;
+    return b;
+  });
+  const names = d.days.map(x => el(x.day === d.day ? "b" : "span", { text: x.day.slice(8).replace(/^0/, "") }));
+  return el("div", {}, el("div", { class: "bars", role: "group", "aria-label": "日ごとのノーツ数" }, ...bars), el("div", { class: "days", "aria-hidden": "true" }, ...names), read);
+}
+
+function changeText(u) {
+  return [u.lamp ? (u.first ? u.lamp[1] : `${u.lamp[0]} → ${u.lamp[1]}`) : "",
+    u.bp ? `BP ${num(u.bp[0])} → ${num(u.bp[1])}（${signed(u.bp[1] - u.bp[0])}）` : "",
+    u.ex ? `スコア ${num(u.ex[0])} → ${num(u.ex[1])}（${signed(u.ex[1] - u.ex[0])}）` : ""].filter(Boolean).join("　");
+}
+
+function drawDay() {
+  const box = $("day"), d = dayData;
+  box.hidden = !d;
+  if (!d) return;
+  const muted = text => el("div", { class: "muted", text }), when = d.is_today ? "今日" : "この日";
+  const move = (text, to) => {
+    const b = el("button", { class: "act", type: "button", text });
+    if (to) b.onclick = () => showDay(to); else b.disabled = true;
+    return b;
+  };
+  const open = id => !!($(id) && $(id).open);
+  const kids = [
+    el("div", { class: "row" }, el("h2", { text: "1日のまとめ" }), el("div", { class: "btns" }, move("前の日", d.prev), move("次の日", d.next))),
+    el("div", { class: "row" }, el("div", { class: "sub", text: d.label + (d.is_today ? " 今日" : "") }), el("span", { class: "muted", text: `${num(d.plays)}回プレイ・${num(d.songs)}曲` })),
+    el("div", {}, el("strong", { text: `${num(d.notes)}ノーツ` }), d.notes >= d.goal ? "　目標達成！" : `　目標まで あと${num(d.remaining)}（${Math.floor(d.notes * 100 / d.goal)}%）`,
+      d.unrecorded ? muted(`スコアが残らないプレイの ${num(d.unrecorded)} ノーツを含みます。`) : null),
+    dayBars(d)];
+
+  const row = u => el("li", {}, el("div", { text: u.title }), muted(u.levels.slice(0, 3).join(" ")), el("div", { class: "good", text: "▲ " + changeText(u) }));
+  const songs = (title, id, all, shown, none) => {
+    const out = [el("h3", { text: all.length ? `${title} ${all.length}曲` : title })];
+    if (!all.length) out.push(muted(none));
+    else if (shown) out.push(el("ul", { class: "plain" }, ...all.slice(0, shown).map(row)));
+    if (all.length > shown) {
+      const more = el("details", { id }, el("summary", { text: shown ? `残りの${all.length - shown}曲を見る` : "曲を見る" }), el("ul", { class: "plain" }, ...all.slice(shown).map(row)));
+      more.open = open(id) && box.dataset.day === d.day;
+      out.push(more);
+    }
+    return el("div", { class: "sect" }, ...out);
+  };
+  const first = d.updates.filter(u => u.first);
+  kids.push(songs("更新した曲", "moreup", d.updates.filter(u => !u.first), 5, d.plays ? "更新した曲はありません。" : "まだ記録がありません。"));
+  if (first.length) kids.push(songs("はじめて遊んでクリアした曲", "morefirst", first, 0, ""));
+
+  if (d.plays) {
+    const all = d.fast + d.slow, f = all ? Math.round(d.fast * 100 / all) : 0;
+    kids.push(el("div", { class: "sect" }, el("h3", { text: `${when}の苦手` }),
+      d.trends.length ? el("div", { class: "chips" }, ...d.trends.map(t => el("span", { class: "chip", text: `${t.name} ${t.times.toFixed(1)}倍（ミス${num(t.misses)}回）` })))
+        : el("div", { text: d.pending ? "リプレイを調べています…" : d.read ? "はっきりした苦手は出ていません。" : "リプレイがないので、分かりません。" }),
+      muted(`混み具合が同じくらいの所の、${when}の平均と比べた倍率です。${num(d.plays)}回のうち、リプレイを調べられた${num(d.read)}回から計算しました。`),
+      all ? el("div", { text: `押すタイミング: FAST ${f}%・SLOW ${100 - f}%（${f >= 60 ? "早めに押す傾向" : f <= 40 ? "遅めに押す傾向" : "ほぼ均等"}）` }) : null));
+  }
+
+  const n = data.next, later = d.is_today && n && n.state === "ready" ? n.tomorrow : [];
+  if (later.length) {
+    const note = el("span", { class: "muted", role: "status" });
+    const list = el("ul", { class: "plain" }, ...later.map(s => el("li", {}, el("div", { text: songName(s) }),
+      muted(`${CLASSES[s.class].slice(0, 2)}　${s.levels.slice(0, 3).join(" ")}　${num(s.notes)}ノーツ　目標 ${goalText(s)}`))));
+    const more = el("details", { id: "tomorrow" }, el("summary", { text: `${later.length}曲・合計${num(later.reduce((a, s) => a + s.notes, 0))}ノーツを見る` }), list);
+    more.open = open("tomorrow");
+    if (data.local) {
+      const again = el("button", { class: "act", type: "button", text: "明日の曲を選び直す" });
+      again.onclick = () => pick({ shuffle: "tomorrow" }, note);
+      more.append(el("div", { class: "btns", style: "margin-top:8px" }, again, note));
+    }
+    kids.push(el("div", { class: "sect" }, el("h3", { text: "明日やる曲" }), more, muted("日付が変わると、この曲がそのまま「次の10曲」になります。今日の結果で実力の見積もりが変わると、入れ替わることがあります。")));
+  }
+  kids.push(drawComment(d));
+  box.dataset.day = d.day;
+  box.replaceChildren(...kids);
+}
+
+function drawComment(d) {
+  const muted = text => el("div", { class: "muted", text }), kids = [el("h3", { text: "Claudeのコメント" })], c = d.comment, coach = data.coach;
+  if (c) {
+    kids.push(el("div", { class: "quote", text: c.text }));
+    const later = d.plays - c.plays;
+    kids.push(muted([later > 0 ? `このコメントの後に${num(later)}回遊んでいます（コメントは1日1回です）。` : "", data.local && c.usd !== null ? `料金の目安 約${c.usd.toFixed(3)}ドル` : ""].filter(Boolean).join("　")));
+  } else if (!d.plays) kids.push(muted("遊んだ日にだけ付けられます。"));
+  else if (!data.local) kids.push(muted("この日のコメントはまだありません。"));
+  if (!data.local || !d.plays || c) return el("div", { class: "sect" }, ...kids);
+
+  const note = el("span", { class: "muted", role: "status" }), buttons = el("div", { class: "btns" });
+  const failed = coach.error && coach.error.day === d.day;
+  if (failed) kids.push(el("div", { class: "banner error", role: "alert", text: "コメントをもらえませんでした。" + coach.error.message }));
+  if (coach.busy === d.day) kids.push(el("div", { role: "status", text: "Claudeが読んでいます…（1分ほどかかることがあります）" }));
+  else if (coach.access) {
+    const ask = el("button", { class: "act main", type: "button", text: failed ? "もう一度たのむ" : "コメントをもらう" });
+    ask.disabled = !!coach.busy;
+    ask.onclick = async () => { ask.disabled = true; try { await post("/api/claude", { ask: d.day }); await pull(); } catch (e) { note.textContent = e.message; ask.disabled = false; } };
+    buttons.append(ask);
+    kids.push(muted((data.settings.claude_auto ? "日付が変わった後に、自動でもらいます。すぐほしいときは、遊び終わってから押してください。" : "その日に遊び終わってから押してください。") + "1日1回だけで、下の文章がClaudeを作っているAnthropicに送られます。"));
+  } else kids.push(muted("下の文章をコピーして、ふだん使っているClaudeに貼り付けると、コメントをもらえます。このツールに自動で出したいときは、「設定」の「Claudeのコメント」を見てください。"));
+
+  const text = el("textarea", { readonly: "", rows: 10, "aria-label": "Claudeに渡す文章" });
+  const load = async () => {
+    const r = await (await fetch("/api/brief?d=" + d.day, { cache: "no-store" })).json();
+    if (r.error) throw new Error(r.error);
+    briefText = r; text.value = r.paste; return r;
+  };
+  const copy = el("button", { class: "act", type: "button", text: "Claudeに聞く文章をコピー" });
+  copy.onclick = async () => {
+    try { await navigator.clipboard.writeText((await load()).paste); note.textContent = "コピーしました。Claudeに貼り付けてください"; }
+    catch (e) { note.textContent = "コピーできませんでした"; }
+  };
+  buttons.append(copy, note);
+  const see = el("details", { id: "brief" }, el("summary", { text: "渡す文章を見る" }), text, muted("曲名と数字だけです。あなたの名前、BMZのID、パソコンの中の場所は入っていません。"));
+  if (briefText) text.value = briefText.paste;
+  see.open = !!($("brief") && $("brief").open);
+  see.ontoggle = () => { if (see.open) load().catch(e => text.value = e.message); };
+  kids.push(buttons, see);
+  return el("div", { class: "sect" }, ...kids);
+}
+
+function drawPlays(plays, shownId) {
+  const box = $("plays"); box.hidden = false;
+  if (!plays.length) return box.replaceChildren(el("h2", { text: "今日の曲" }), mutedText("今日はまだ記録がありません。1曲遊ぶと、ここに出ます。"));
+  box.replaceChildren(el("div", { class: "row" }, el("h2", { text: "今日の曲" }), el("span", { class: "muted", text: "選ぶと、分析を表示" })), el("ul", { class: "songs" }, ...plays.map(p => {
+    const old = p.best && p.best.finished_before && !p.unplayed;
+    const marks = [p.best && p.lamp_up && p.clear !== "Failed" ? "▲ランプ" : "", old && p.score_up ? "▲スコア" : "", old && p.bp_up ? "▲BP" : ""].filter(Boolean).join(" ");
+    const b = el("button", { type: "button", class: "song", "aria-current": String(p.id === shownId) }, el("i", { class: "lampbar " + lampClass(p.lamp) }),
+      el("span", {}, el("b", { text: [p.title, p.subtitle].filter(Boolean).join(" ") }), mutedText(`${p.levels.slice(0, 2).join(" ")}　${p.unplayed ? "途中終了" : `${p.lamp}　BP ${num(p.bp_played)}`}`), marks ? el("div", { class: "good", text: marks }) : null),
+      el("span", { class: "aim" }, el("div", { text: p.clock }), mutedText(`${num(p.hit)}ノーツ`)));
+    b.onclick = () => { picked = p.id; draw(); $("result").scrollIntoView({ block: "nearest" }); };
+    return el("li", {}, b);
+  })));
+}
+
+function draw() {
+  const r = data.report, banners = [];
+  if (data.error) banners.push(el("div", { class: "banner error", role: "alert" }, el("b", { text: r ? "記録を読めません（下は最後に読めた内容です）" : "記録を読めません" }), data.error));
+  for (const n of [data.library_error, ...(r ? r.notices : [])].filter(Boolean)) banners.push(el("div", { class: "banner", text: n }));
+  $("banners").replaceChildren(...banners);
+  if (r) {
+    if (r.latest && r.latest.id !== lastId) { lastId = r.latest.id; picked = null; }
+    const p = r.plays.find(x => x.id === picked) || r.latest;
+    drawToday(r.today);
+    drawLast(r.latest);
+    if (p) drawResult(p, p === r.latest || p.id === (r.latest || {}).id);
+    // ほかの表示の更新で、見ている途中のグラフを描き直さない
+    const id = p ? p.id : null;
+    if (id !== shownId) { shownId = id; drawAnalysis(id); }
+    if (id !== null) loadAnalysis(id);
+    drawPlays(r.plays, p ? p.id : null);
+  }
+  drawNext(data.next);
+  drawSongs(data.next);
+  drawMenu(data.next);
+  // 日付が変わったら、新しい日の表示に戻す
+  if (r && r.today.label !== dayChosenOn) dayWanted = null;
+  pullDay();
+  pullGrowth();
+  pullRadar();
+  document.querySelector("[data-go=settings]").hidden = !data.local;
+  if (!data.local && tab === "settings") go("today");
+  if (data.local) {
+    $("howquit").textContent = data.window ? "ウィンドウを閉じると、ツールも終わります。" : "この画面を閉じても、ツールは裏で動き続けます。";
+    if (!formFilled) {
+      const f = $("form").elements, s = data.settings; formFilled = true;
+      for (const k of ["goal", "day_start_hour", "bmz_data_dir", "profile", "recommend_skip_days", "about_me", ...OVERLAY]) f[k].value = s[k];
+      for (const k of ["lan_enabled", "recommend_tabled_only", "claude_auto", ...EXTRAS]) f[k].checked = s[k];
+      f.menu_minutes.value = s.menu_minutes;
+      f.follow.checked = data.follow.on;
+      if (data.error && !r) { $("advanced").open = true; go("settings"); }
+    }
+    drawHelper();
+    $("followstop").hidden = !data.follow.blocked;
+    $("keystate").textContent = { saved: "APIキーを保存済みです。", shared: "このPCにある、Anthropicのサインインか環境変数のキーを使います。" }[data.coach.access] || "APIキーはまだありません。";
+    $("keyclear").hidden = data.coach.access !== "saved";
+    const lan = [];
+    if (data.lan.error) lan.push(el("div", { class: "banner", text: data.lan.error }));
+    if (data.lan.url) {
+      lan.push(el("div", {}, "スマホのカメラで読み取るか、このアドレスを開いてください: ", el("strong", { text: data.lan.url })));
+      if (data.lan.qr) lan.push(el("div", { class: "qr" }, el("img", { alt: "スマホで開くためのQRコード", src: "data:image/svg+xml;utf8," + encodeURIComponent(data.lan.qr) })));
+      lan.push(el("div", { class: "muted", text: "Windowsの確認画面が出たら「プライベート ネットワーク」だけを許可してください。" }));
+    }
+    $("lan").replaceChildren(...lan);
+  }
+}
+
+async function post(path, body) {
+  const res = await fetch(path, { method: "POST", headers: { "X-Jiriki": "1", "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+  const out = await res.json();
+  if (!res.ok) throw new Error(out.error);
+}
+const EXTRAS = ["pace", "f5_note", "again_folder"];
+const OVERLAY = ["overlay_result", "overlay_select", "overlay_radar", "overlay_size"];
+const overlayValues = () => Object.fromEntries(OVERLAY.map(k => [k, $("form").elements[k].value]));
+for (const b of document.querySelectorAll("[data-try]")) b.onclick = async () => {
+  // 選んだ場所で試せるように、場所と大きさだけ先に保存する
+  try {
+    await post("/api/settings", overlayValues());
+    await post("/api/overlay", { try: b.dataset.try });
+    $("trynote").textContent = data.window ? "この画面に8秒間だけ出します" : "ソフトのウィンドウで起動したときだけ出せます";
+  } catch (e) { $("trynote").textContent = e.message; }
+  setTimeout(() => $("trynote").textContent = "", 8000);
+};
+let dirty = false;
+// 変えたときだけ、保存のボタンを出す。場所と大きさは「試す」でも保存される
+$("form").oninput = () => { dirty = true; $("saved").textContent = "まだ保存していません"; $("savebar").hidden = false; drawHelper(); };
+$("form").onsubmit = async ev => {
+  ev.preventDefault();
+  const f = ev.target.elements;
+  try {
+    await post("/api/settings", { goal: Number(f.goal.value), day_start_hour: Number(f.day_start_hour.value), lan_enabled: f.lan_enabled.checked, bmz_data_dir: f.bmz_data_dir.value, profile: f.profile.value,
+      recommend_skip_days: Number(f.recommend_skip_days.value), recommend_tabled_only: f.recommend_tabled_only.checked,
+      claude_auto: f.claude_auto.checked, about_me: f.about_me.value, ...overlayValues(),
+      ...Object.fromEntries(EXTRAS.map(k => [k, f[k].checked])), menu_minutes: Number(f.menu_minutes.value) });
+    if (f.follow.checked !== data.follow.on) { await post("/api/follow", { on: f.follow.checked }); await pull(); }
+    $("saved").textContent = "保存しました"; dirty = false;
+  } catch (e) { $("saved").textContent = "保存できませんでした: " + e.message; }
+  setTimeout(() => { if (!dirty) { $("savebar").hidden = true; $("saved").textContent = ""; } }, 3000);
+};
+async function saveKey(key, done) {
+  try { await post("/api/claude", { key }); await pull(); $("keynote").textContent = done; }
+  catch (e) { $("keynote").textContent = e.message; }
+  setTimeout(() => $("keynote").textContent = "", 8000);
+}
+$("keyform").onsubmit = ev => {
+  ev.preventDefault();
+  const box = ev.target.elements.key, key = box.value.trim();
+  if (!key) { $("keynote").textContent = "キーを貼り付けてください"; return; }
+  box.value = "";
+  saveKey(key, "保存しました");
+};
+$("keyclear").onclick = () => saveKey("", "消しました");
+$("quit").onclick = async () => {
+  try { await post("/api/quit"); stopped = true; say("ツールを終了しました。もう一度使うときは、exeを起動してください。"); } catch (e) { say("終了できませんでした"); }
+};
+
+async function pull() {
+  const next = await (await fetch("/api/state?rev=" + rev, { cache: "no-store" })).json();
+  if (next.error && !next.rev) throw new Error(next.error);
+  if (!next.same) { data = next; rev = next.rev; draw(); }
+}
+async function poll() {
+  if (stopped) return;
+  try {
+    await pull();
+    say(!data.report && !data.error ? "記録を読み込んでいます…" : data.error ? "読み取りをやり直しています" : `見守り中（${data.profile}）`, data.report && !data.error);
+  } catch (e) {
+    say("ツールとつながっていません。exeが起動しているか確認してください。");
+  }
+  setTimeout(poll, 2000);
+}
+poll();
+</script>
+</body>
+</html>

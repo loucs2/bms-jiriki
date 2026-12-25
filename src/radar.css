@@ -1,0 +1,8 @@
+.radar { display: block; width: 100%; height: auto; }
+.radar .back { fill: #08090c; }
+.radar .fill { fill: #ecdc30; fill-opacity: .72; } .radar .mine { fill: #4fa3ff; }
+.radar .web { stroke: #fff; stroke-opacity: .45; }
+.radar .edge { fill: none; stroke: #fff; stroke-width: 1.6; }
+.radar .over { fill: none; stroke: var(--orange); stroke-width: 2; stroke-dasharray: 5 3; stroke-linejoin: round; }
+.radar .n { fill: color-mix(in srgb, var(--c) 72%, var(--text)); font-size: 11px; font-weight: 700; }
+.radar .v { fill: var(--text); font: 700 14px var(--fig); }

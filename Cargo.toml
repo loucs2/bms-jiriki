@@ -1,0 +1,53 @@
+[package]
+name = "bms-jiriki"
+version = "0.16.0"
+edition = "2021"
+license = "GPL-3.0-only"
+description = "BMZ Player のプレイ記録を読み取り専用で集計する、BMS地力上げツール"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.32", features = ["bundled"] }
+tiny_http = "0.12"
+anthropic = { version = "0.4", default-features = false, features = ["native-tls", "rt-tokio"] }
+tokio = { version = "1", features = ["rt", "time"] }
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+toml = "0.8"
+flate2 = "1"
+sha2 = "0.10"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+tao = { version = "0.38", default-features = false, features = ["rwh_06"] }
+wry = { version = "0.58", default-features = false }
+bmz-core = { path = "vendor/bmz-core" }
+bmz-chart = { path = "vendor/bmz-chart" }
+bmz-judge = { path = "vendor/bmz-judge" }
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.55"
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_Security_Credentials",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_Pipes",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+[dev-dependencies]
+anthropic = { version = "0.4", default-features = false, features = ["test-util"] }
+
+[profile.release]
+lto = true
+strip = true
+
+# テストでも、譜面の読み込みと判定の再現は最適化しないと遅い
+[profile.dev.package."*"]
+opt-level = 2
