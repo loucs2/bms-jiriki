@@ -184,6 +184,11 @@ label.check > span { grid-column: 1; grid-row: 1; } label.check .muted { display
 <main>
   <div id="banners"></div>
   <div class="tab two" data-tab="today">
+    <section class="card wide" id="hello" hidden><h2>はじめに</h2>
+      <form id="helloform" class="col"><label class="f">1日に叩きたいノーツ数（1曲はおよそ1,000ノーツです）<input name="goal" type="number" min="1" max="10000000" required></label>
+        <div class="btns"><button class="act main" type="submit">この目標で始める</button><span id="hellonote" class="muted" role="status"></span></div></form>
+      <div class="muted">あとは、ふだんどおりBMZで遊ぶだけです。BMZの中に曲や結果を出す方法は、「曲」と「設定」の画面にあります。目標は「設定」でいつでも変えられます。</div>
+    </section>
     <section class="card wide" id="today" hidden></section>
     <div class="col"><section class="card" id="next" hidden></section></div>
     <div class="col"><section class="card" id="last" hidden></section><section class="card" id="me" hidden></section><section class="card" id="menu" hidden></section></div>
@@ -223,6 +228,15 @@ label.check > span { grid-column: 1; grid-row: 1; } label.check .muted { display
         <label class="check"><input name="recommend_tabled_only" type="checkbox"><span>難易度表にある曲だけにする</span></label>
         <label class="f">おすすめに出さない、最近遊んだ曲の日数<input name="recommend_skip_days" type="number" min="0" max="30" required></label>
         <div class="muted">フォルダの設定を変えたあとは、BMZのおすすめフォルダでE4ボタンかF5キーを押すと反映されます（E4は、「曲」の画面にある方法で1回だけ割り当てが必要です）。</div>
+      </div>
+      <div class="card"><h2>m-selectスキンに組み込む</h2>
+        <div class="muted">BMZに付いてくるm-selectスキンの複製を作り、選曲画面にレーダーとおすすめ3曲、リザルトに分析を出します。元のスキンは変えません。空き容量を約450MB使います。ほかのスキンを使う人は、「ゲーム画面に重ねる表示」を使ってください。</div>
+        <div class="btns"><button class="act" type="button" id="skinmake"></button><span id="skinnote" class="muted" role="status"></span></div>
+        <ol class="steps" id="skinsteps" hidden>
+          <li>BMZでF1キーを押し、「設定」→「スキン」→「スキン一覧を更新」を押す</li>
+          <li>「選曲」で「m-select + 地力ノート」、「リザルト」で「m-select-result + 地力ノート」を選ぶ</li>
+          <li>「ゲーム画面に重ねる表示」の3つを「出さない」にして保存する</li>
+        </ol>
       </div>
       <div class="card"><h2>ゲーム画面に重ねる表示</h2>
         <div class="muted">「地力ノート」を組み込んだスキンを使うときは、3つとも「出さない」にしてください（二重に出るため）。BMZのリザルトと選曲の画面にだけ出ます。プレイ中は消えます。BMZの画面モードは「枠なし全画面」か「ウィンドウ」にしてください。</div>
@@ -958,6 +972,7 @@ function draw() {
   pullDay();
   pullGrowth();
   pullRadar();
+  $("hello").hidden = !(r && data.fresh);
   document.querySelector("[data-go=settings]").hidden = !data.local;
   if (!data.local && tab === "settings") go("today");
   if (data.local) {
@@ -967,10 +982,13 @@ function draw() {
       for (const k of ["goal", "day_start_hour", "bmz_data_dir", "profile", "recommend_skip_days", "about_me", ...OVERLAY]) f[k].value = s[k];
       for (const k of ["lan_enabled", "recommend_tabled_only", "claude_auto", ...EXTRAS]) f[k].checked = s[k];
       f.menu_minutes.value = s.menu_minutes;
+      $("helloform").elements.goal.value = s.goal;
       f.follow.checked = data.follow.on;
       if (data.error && !r) { $("advanced").open = true; go("settings"); }
     }
     drawHelper();
+    $("skinmake").textContent = data.skin ? "部品を新しくする" : "スキンを作る";
+    $("skinsteps").hidden = !data.skin;
     $("followstop").hidden = !data.follow.blocked;
     $("keystate").textContent = { saved: "APIキーを保存済みです。", shared: "このPCにある、Anthropicのサインインか環境変数のキーを使います。" }[data.coach.access] || "APIキーはまだありません。";
     $("keyclear").hidden = data.coach.access !== "saved";
@@ -1001,6 +1019,18 @@ for (const b of document.querySelectorAll("[data-try]")) b.onclick = async () =>
     $("trynote").textContent = data.window ? "この画面に8秒間だけ出します" : "ソフトのウィンドウで起動したときだけ出せます";
   } catch (e) { $("trynote").textContent = e.message; }
   setTimeout(() => $("trynote").textContent = "", 8000);
+};
+$("skinmake").onclick = async () => {
+  $("skinmake").disabled = true; $("skinnote").textContent = "作っています…（1分ほどかかることがあります）";
+  try { await post("/api/skin"); await pull(); $("skinnote").textContent = "できました"; }
+  catch (e) { $("skinnote").textContent = e.message; }
+  $("skinmake").disabled = false;
+};
+$("helloform").onsubmit = async ev => {
+  ev.preventDefault();
+  const goal = Number(ev.target.elements.goal.value);
+  try { await post("/api/settings", { goal }); $("form").elements.goal.value = goal; await pull(); }
+  catch (e) { $("hellonote").textContent = "保存できませんでした: " + e.message; }
 };
 let dirty = false;
 // 変えたときだけ、保存のボタンを出す。場所と大きさは「試す」でも保存される

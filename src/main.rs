@@ -7,6 +7,7 @@ mod board;
 mod coach;
 mod day;
 mod detail;
+mod embed;
 mod follow;
 mod growth;
 mod helper;

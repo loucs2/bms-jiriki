@@ -17,9 +17,13 @@ pub struct BmzPaths {
     pub profile: String,
 }
 
-/// BMZ のデータフォルダの候補。移転に備えて毎回すべて調べる
-fn candidate_dirs() -> Vec<PathBuf> {
+/// BMZ 本体のフォルダの候補。移転に備えて毎回すべて調べる
+pub fn program_dirs() -> Vec<PathBuf> {
     let mut out = Vec::new();
+    // このツールを BMZ と同じフォルダに置いたとき
+    if let Some(dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(PathBuf::from)) {
+        out.push(dir);
+    }
     #[cfg(windows)]
     {
         use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
@@ -27,13 +31,19 @@ fn candidate_dirs() -> Vec<PathBuf> {
             let root = winreg::RegKey::predef(hive);
             let key = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\D519C28F-4D6B-4E80-B38A-83DFBD0E7C15_is1";
             if let Ok(dir) = root.open_subkey(key).and_then(|k| k.get_value::<String, _>("InstallLocation")) {
-                out.push(PathBuf::from(dir).join("data"));
+                out.push(PathBuf::from(dir));
             }
         }
     }
     if let Some(local) = std::env::var_os("LOCALAPPDATA") {
-        out.push(PathBuf::from(local).join("Programs").join("BMZ Player").join("data"));
+        out.push(PathBuf::from(local).join("Programs").join("BMZ Player"));
     }
+    out
+}
+
+/// BMZ のデータフォルダの候補
+fn candidate_dirs() -> Vec<PathBuf> {
+    let mut out: Vec<PathBuf> = program_dirs().iter().map(|d| d.join("data")).collect();
     if let Some(roaming) = std::env::var_os("APPDATA") {
         out.push(PathBuf::from(roaming).join("BMZ Player"));
     }
@@ -123,7 +133,7 @@ pub fn locate(data_dir: &str, profile: &str) -> Result<BmzPaths, String> {
     // 複数あれば、最後に遊んだ方を使う
     found.into_iter().max_by_key(newest_write).ok_or_else(|| {
         last_error.unwrap_or_else(|| {
-            "BMZ Playerのデータが見つかりません。設定でデータフォルダの場所を入力してください。".to_string()
+            "BMZ Playerのデータが見つかりません。BMZをまだ使っていないときは、BMZを開いて曲を読み込み、1曲遊んでください。使っているときは、このツールのexeをbmz-player.exeと同じフォルダに置くか、設定でデータフォルダの場所を入力してください。".to_string()
         })
     })
 }

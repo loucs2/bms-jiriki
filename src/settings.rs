@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-pub const DEFAULT_GOAL: i64 = 100_000;
+pub const DEFAULT_GOAL: i64 = 20_000;
 pub const DEFAULT_PORT: u16 = 8765;
 /// 重ねて出す表示の場所。ほかに "off"。free は、m-select スキンで何も隠さない場所
 pub const PLACES: [&str; 5] = ["free", "left_top", "right_top", "left_bottom", "right_bottom"];
@@ -140,10 +140,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn lan_is_off_and_goal_is_100k_by_default() {
+    fn lan_is_off_by_default() {
         let s = Settings::default();
         assert!(!s.lan_enabled);
-        assert_eq!(s.goal, 100_000);
+        assert_eq!(s.goal, DEFAULT_GOAL);
         // 項目が欠けた古い設定ファイルでも、スマホ表示は OFF のまま
         let s: Settings = serde_json::from_str("{\"goal\":5000}").unwrap();
         assert!(!s.lan_enabled && !s.claude_auto);

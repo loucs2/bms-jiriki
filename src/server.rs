@@ -136,7 +136,7 @@ fn handle(app: &Arc<App>, mut request: Request, bound: SocketAddr, for_pc: bool)
             }
             None => reply_json(request, 400, json!({ "error": "曲の番号が正しくありません" })),
         },
-        (Method::Post, "/api/settings" | "/api/quit" | "/api/show" | "/api/pick" | "/api/claude" | "/api/overlay" | "/api/follow") => {
+        (Method::Post, "/api/settings" | "/api/quit" | "/api/show" | "/api/pick" | "/api/claude" | "/api/overlay" | "/api/follow" | "/api/skin") => {
             // 別のサイトからの操作を防ぐため、この画面だけが付ける目印を求める
             if !local || header_value(&request, "X-Jiriki") != Some("1") {
                 return reply_json(request, 403, json!({ "error": "設定の変更はこのPCの画面からだけできます" }));
@@ -163,6 +163,13 @@ fn handle(app: &Arc<App>, mut request: Request, bound: SocketAddr, for_pc: bool)
             if path == "/api/overlay" {
                 let scene = serde_json::from_str::<Value>(&body).ok().and_then(|b| b["try"].as_str().map(String::from));
                 return match crate::overlay::try_out(app, scene.as_deref().unwrap_or("")) {
+                    Ok(()) => reply_json(request, 200, json!({ "ok": true })),
+                    Err(e) => reply_json(request, 400, json!({ "error": e })),
+                };
+            }
+            if path == "/api/skin" {
+                let dir = data_dir(app).ok_or("BMZの記録を読み込んでから、もう一度押してください。".to_string());
+                return match dir.and_then(|d| crate::embed::install(&d)) {
                     Ok(()) => reply_json(request, 200, json!({ "ok": true })),
                     Err(e) => reply_json(request, 400, json!({ "error": e })),
                 };
@@ -262,6 +269,11 @@ fn apply_settings(app: &App, body: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// BMZ のデータフォルダ
+fn data_dir(app: &App) -> Option<std::path::PathBuf> {
+    Some(app.profile_dir.lock().unwrap().as_ref()?.parent()?.parent()?.to_path_buf())
+}
+
 fn state(app: &App, local: bool) -> Value {
     let settings = app.settings.lock().unwrap().clone();
     let view = app.view.lock().unwrap().clone();
@@ -284,6 +296,9 @@ fn state(app: &App, local: bool) -> Value {
         body["coach"] = app.coach().view();
         body["follow"] = crate::follow::view();
         body["helper"] = app.helper().view();
+        body["skin"] = json!(data_dir(app).is_some_and(|d| crate::embed::installed(&d)));
+        // 設定をまだ1度も保存していない
+        body["fresh"] = json!(!app.settings_path.exists());
         body["lan"] = json!({ "url": lan.url, "qr": lan.qr, "error": lan.error });
     }
     // 中身が同じなら同じ番号になる。画面はこの番号で「変化なし」を見分ける
